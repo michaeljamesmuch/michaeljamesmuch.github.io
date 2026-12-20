@@ -13,13 +13,15 @@ An arthritis-friendly, recording-engineer-style multi-track console for shaping 
 - Speak a Beat: microphone count-in, Beatbox Mode, Dot-Dash Mode, sensitivity, and re-analyze
 - Assign a vocal rhythm to Drums, Bass, Rhodes & Keys, Horns, Pads, Percussion, or any stacked instrument track
 - Live Drum Pads in a 4×2 grid for all 8 Beat Grid voices, plus an on-screen keyboard with Piano, Organ, Synth, Harpsichord, Rhodes, Bass, Horns, Pads, Marimba, Saxophone, Trumpet, Vibraphone, and Plucked Guitar
-- Ambient Wave Pad: Warm Organ, Analog Synth, Lush Pad, Ambient Strings, Space Choir, Goa Trance, Harmonizing Trio, Small Choir, Large Choir, Wind in Leaves, and Ocean Waves on a glowing XY square. Drag up/down for seamless pitch waves, choir glides, wind gusts, or ocean swell-and-recede. Drag left/right for analog filter shimmer, ooh-to-ahh choir vowels, woodland-to-leaf wind, or offshore rumble to shoreline foam. Hold Tone, Smooth vs Scale Glide, optional Trance Pulse locked to Master BPM, and Record Wave loops of 2, 4, or 8 bars that replay with the mix
+- Ambient Wave Pad with four assignable slots (Wave 1–4). Each slot keeps its own voice, root, range, glide, Trance Pulse, and recorded motion curve, and populated slots get their own Mixing desk channel so Ocean Waves, Large Choir, Wind in Leaves, and Goa Trance can play together
+- Ambient Wave voices: Warm Organ, Analog Synth, Lush Pad, Ambient Strings, Space Choir, Goa Trance, Harmonizing Trio, Small Choir, Large Choir, Wind in Leaves, and Ocean Waves on a glowing XY square. Drag up/down for seamless pitch waves, choir glides, wind gusts, or ocean swell-and-recede. Drag left/right for analog filter shimmer, ooh-to-ahh choir vowels, woodland-to-leaf wind, or offshore rumble to shoreline foam. Hold Tone, Smooth vs Scale Glide, optional Trance Pulse locked to Master BPM, and Record Wave loops of 2, 4, or 8 bars that replay with the mix
+- Live Mixdown: record a 41s, 70s, or Free Run fader performance, replay it with Play Automated Mix, save it with the custom mix, and export the exact slider ride to WAV
 - Import WAV/MP3 files onto any track or as an added custom track
 - Large volume faders, per-track BPM, mute/solo, and live VU meters
 - Master BPM Sync Lock at 120 BPM, with per-track unlock
-- Named mix save/load in `localStorage`, including all 8 Beat Grid rows, stacked instrument tracks, voices, sustain, drive, and Ambient Wave state. Older mixes still load cleanly.
+- Named mix save/load in `localStorage`, including all 8 Beat Grid rows, stacked instrument tracks, voices, sustain, drive, all four Ambient Wave slots, and Live Mixdown fader automation. Older single-wave mixes still load cleanly.
 - Play / Pause / Stop / Loop, beat counter, and a 0.5s photo-cut flash
-- Export the current mix, including stacked instruments, tied notes, drive, and recorded Ambient Wave pitch/filter automation, to a normalized WAV (41s or 70s)
+- Export the current mix, including stacked instruments, tied notes, drive, recorded Ambient Wave pitch/filter automation, and an optional Live Mixdown fader ride, to a normalized WAV (41s or 70s)
 
 ## Run locally
 

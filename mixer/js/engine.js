@@ -24,6 +24,7 @@
     voiceName,
   } = global.StudioPatterns;
   const Ambient = global.StudioAmbient;
+  const Mixdown = global.StudioMixdown;
 
   function midiToFreq(m) {
     return 440 * Math.pow(2, (m - 69) / 12);
@@ -1716,25 +1717,27 @@
         t.locked = true;
         this.tracks.push(t);
       });
-      const ambientTrack = defaultTrackState({
-        id: "ambientWave",
-        name: "Ambient Wave",
-        role: "XY pad waves, recorded loops, and trance pulse",
-        color: "#d4af37",
-        sequencer: true,
-      });
-      ambientTrack.volume = 0.78;
-      ambientTrack.locked = true;
-      this.tracks.push(ambientTrack);
+      this.ambientSlots = Ambient.defaultAmbientSlots();
+      this.activeAmbientSlot = 0;
+      this.ambientRuntime = Ambient.emptyAmbientRuntime();
+      for (let slot = 0; slot < Ambient.WAVE_SLOT_COUNT; slot++) {
+        const ambientTrack = defaultTrackState({
+          id: Ambient.waveTrackId(slot),
+          name: Ambient.waveSlotLabel(slot, this.ambientSlots[slot]),
+          role: "Ambient Wave slot " + (slot + 1) + " · XY pad, recorded loop, and trance pulse",
+          color: Ambient.WAVE_SLOT_COLORS[slot],
+          sequencer: true,
+        });
+        ambientTrack.volume = 0.78;
+        ambientTrack.locked = true;
+        this.tracks.push(ambientTrack);
+      }
       this.sequencer = emptySequencer();
-      this.ambient = Ambient.defaultAmbientState();
-      this.ambientNodes = null;
-      this.ambientDragging = false;
-      this.ambientRecording = false;
-      this.ambientRecordStart = 0;
-      this.ambientRecordBuf = [];
-      this.ambientPulseNext = 0;
-      this.ambientLooping = false;
+      this.mixdown = Mixdown.defaultMixdownState();
+      this.mixdownRecording = false;
+      this.mixdownRecordStart = 0;
+      this.mixdownDurationMode = 41;
+      this.syncAmbientTrackLabels();
       this.syncInstrumentMixerTracks();
       this.blankActive = false;
       this.heldVoices = {};
@@ -1749,6 +1752,79 @@
       this.masterLevel = 0;
       this.onTick = null;
       this.customCount = 0;
+    }
+
+    slotRuntime(index) {
+      const i = index == null ? this.activeAmbientSlot : index;
+      return this.ambientRuntime[i] || this.ambientRuntime[0];
+    }
+
+    get ambient() {
+      return this.ambientSlots[this.activeAmbientSlot] || this.ambientSlots[0];
+    }
+
+    set ambient(value) {
+      this.ambientSlots[this.activeAmbientSlot] = Ambient.restoreAmbientState(value);
+    }
+
+    get ambientNodes() {
+      return this.slotRuntime().nodes;
+    }
+
+    set ambientNodes(value) {
+      this.slotRuntime().nodes = value;
+    }
+
+    get ambientDragging() {
+      return !!this.slotRuntime().dragging;
+    }
+
+    set ambientDragging(value) {
+      this.slotRuntime().dragging = !!value;
+    }
+
+    get ambientRecording() {
+      return !!this.slotRuntime().recording;
+    }
+
+    set ambientRecording(value) {
+      this.slotRuntime().recording = !!value;
+    }
+
+    get ambientRecordStart() {
+      return this.slotRuntime().recordStart;
+    }
+
+    set ambientRecordStart(value) {
+      this.slotRuntime().recordStart = value;
+    }
+
+    get ambientRecordBuf() {
+      return this.slotRuntime().recordBuf;
+    }
+
+    set ambientRecordBuf(value) {
+      this.slotRuntime().recordBuf = Array.isArray(value) ? value : [];
+    }
+
+    get ambientPulseNext() {
+      return this.slotRuntime().pulseNext;
+    }
+
+    set ambientPulseNext(value) {
+      this.slotRuntime().pulseNext = value;
+    }
+
+    get ambientLooping() {
+      return !!this.slotRuntime().looping;
+    }
+
+    set ambientLooping(value) {
+      this.slotRuntime().looping = !!value;
+    }
+
+    isAmbientWaveTrack(id) {
+      return Ambient.isAmbientWaveTrackId(id);
     }
 
     preset() {
@@ -2145,6 +2221,7 @@
       });
       this.clearAllSequencer();
       this.resetAmbientWave(true);
+      this.clearMixdown();
       this.applyMix();
     }
 
@@ -2205,7 +2282,7 @@
 
     sendAmount(id) {
       if (id === "pads" || id === "horns" || id === "seqPads" || id === "seqHorns") return 0.55;
-      if (id === "ambientWave") return 0.42;
+      if (Ambient.isAmbientWaveTrackId(id)) return 0.42;
       if (id === "keys" || id === "seqKeys" || id === "seqMelody" || String(id).indexOf("seqInst") === 0) return 0.28;
       return 0.12;
     }
@@ -2271,6 +2348,7 @@
         if (nodes.shaper) this.applyDrive(track.id);
       });
       this.applyWheelFx();
+      if (this.mixdownRecording) this.captureMixdownSample(false);
     }
 
     setPreset(id) {
@@ -2579,6 +2657,9 @@
       this.scheduler();
       this.meterLoop();
       this.syncAmbientTransport(true);
+      if (this.mixdown.playAutomated && this.mixdown.recorded && !this.mixdownRecording) {
+        this.applyMixdownAt(this.elapsed());
+      }
     }
 
     pause() {
@@ -2600,6 +2681,7 @@
       this.masterLevel = 0;
       this.tracks.forEach((t) => { this.levels[t.id] = 0; });
       if (this.ambientRecording) this.finishAmbientRecord(true);
+      if (this.mixdownRecording) this.stopMixdownRecord(true);
       this.syncAmbientTransport(false);
     }
 
@@ -2735,12 +2817,14 @@
           this.masterLevel = Math.max(masterNow, (this.masterLevel || 0) * 0.82);
           this.tracks.forEach((track) => {
             const nodes = this.graph.tracks[track.id];
-            const live = this.playing || (track.id === "ambientWave" && ambientLive);
+            const slot = Ambient.waveSlotIndexFromTrackId(track.id);
+            const live = this.playing || (slot >= 0 && this.slotSounding(slot));
             const now = live && nodes ? read(nodes.analyser) : 0;
             this.levels[track.id] = Math.max(now, (this.levels[track.id] || 0) * 0.82);
           });
         }
         this.tickAmbientWave();
+        this.tickMixdown();
         this.applyWheelFx();
         if (this.onTick) this.onTick();
         this.raf = requestAnimationFrame(tick);
@@ -2752,24 +2836,50 @@
       return this.tracks.find((t) => t.id === "ambientWave");
     }
 
-    ambientLoopDuration() {
-      return Ambient.loopDurationSec(this.ambient.loopBars, this.masterBpm);
+    ambientSlotTrack(slotIndex) {
+      return this.tracks.find((t) => t.id === Ambient.waveTrackId(slotIndex));
+    }
+
+    syncAmbientTrackLabels() {
+      for (let i = 0; i < Ambient.WAVE_SLOT_COUNT; i++) {
+        const track = this.ambientSlotTrack(i);
+        if (!track) continue;
+        const state = this.ambientSlots[i];
+        track.name = Ambient.waveSlotLabel(i, state);
+        track.role = Ambient.slotHasRecording(state)
+          ? "Recorded " + Ambient.voiceDisplayName(state.voice) + " loop on Wave " + (i + 1)
+          : "Ambient Wave slot " + (i + 1) + " · XY pad, recorded loop, and trance pulse";
+        track.color = Ambient.WAVE_SLOT_COLORS[i];
+      }
+    }
+
+    ambientLoopDuration(slotIndex) {
+      const state = this.ambientSlots[slotIndex == null ? this.activeAmbientSlot : slotIndex] || this.ambient;
+      return Ambient.loopDurationSec(state.loopBars, this.masterBpm);
+    }
+
+    slotSounding(slotIndex) {
+      const nodes = this.slotRuntime(slotIndex).nodes;
+      return !!(nodes && nodes.env && nodes.env.gain.value > 0.001);
     }
 
     ambientSounding() {
-      return !!(this.ambientNodes && this.ambientNodes.env && this.ambientNodes.env.gain.value > 0.001);
+      for (let i = 0; i < Ambient.WAVE_SLOT_COUNT; i++) {
+        if (this.slotSounding(i)) return true;
+      }
+      return false;
     }
 
     currentAmbientScale() {
       return SEQ_SCALES[this.sequencer.scale] || SEQ_SCALES.cMinor;
     }
 
-    ambientToneFromXY(x, y) {
-      const midi = Ambient.mappedMidi(y, this.ambient, this.currentAmbientScale());
+    ambientToneFromState(state, x, y) {
+      const midi = Ambient.mappedMidi(y, state, this.currentAmbientScale());
       const freq = Ambient.midiToFreq(midi);
-      const filter = Ambient.xToFilter(x, y, this.ambient.voice);
-      const nature = Ambient.isNatureVoice(this.ambient.voice) ? Ambient.natureTone(x, y, this.ambient.voice) : null;
-      const vowel = Ambient.isVocalChoirVoice(this.ambient.voice) ? Ambient.vowelFormants(x) : null;
+      const filter = Ambient.xToFilter(x, y, state.voice);
+      const nature = Ambient.isNatureVoice(state.voice) ? Ambient.natureTone(x, y, state.voice) : null;
+      const vowel = Ambient.isVocalChoirVoice(state.voice) ? Ambient.vowelFormants(x) : null;
       return {
         midi,
         freq,
@@ -2785,38 +2895,76 @@
       };
     }
 
-    resetAmbientWave(clearCurve) {
-      this.ambientDragging = false;
-      this.ambientRecording = false;
-      this.ambientRecordBuf = [];
-      this.ambientLooping = false;
-      const keepVoice = this.ambient.voice;
-      const keepRoot = this.ambient.rootMidi;
-      this.ambient = Ambient.defaultAmbientState();
-      if (!clearCurve) {
-        this.ambient.voice = keepVoice;
-        this.ambient.rootMidi = keepRoot;
+    ambientToneFromXY(x, y) {
+      return this.ambientToneFromState(this.ambient, x, y);
+    }
+
+    stopAllAmbientVoices(immediate) {
+      for (let i = 0; i < Ambient.WAVE_SLOT_COUNT; i++) {
+        this.stopAmbientVoice(immediate, i);
       }
-      this.stopAmbientVoice(true);
+    }
+
+    resetAmbientWave(clearCurve) {
+      this.stopAllAmbientVoices(true);
+      const keep = this.ambientSlots.map((slot) => ({ voice: slot.voice, rootMidi: slot.rootMidi }));
+      this.ambientSlots = Ambient.defaultAmbientSlots();
+      this.ambientRuntime = Ambient.emptyAmbientRuntime();
+      this.activeAmbientSlot = 0;
+      if (!clearCurve) {
+        this.ambientSlots.forEach((slot, i) => {
+          slot.voice = keep[i].voice;
+          slot.rootMidi = keep[i].rootMidi;
+        });
+      }
+      this.syncAmbientTrackLabels();
     }
 
     restoreAmbientWave(saved) {
-      this.stopAmbientVoice(true);
-      this.ambientDragging = false;
-      this.ambientRecording = false;
-      this.ambientRecordBuf = [];
-      this.ambient = Ambient.restoreAmbientState(saved);
-      this.ambientLooping = !!(this.ambient.curve && this.ambient.curve.length);
+      this.restoreAmbientSlots(null, saved, 0);
+    }
+
+    restoreAmbientSlots(savedSlots, legacyAmbientWave, activeSlot) {
+      this.stopAllAmbientVoices(true);
+      this.ambientRuntime = Ambient.emptyAmbientRuntime();
+      this.ambientSlots = Ambient.restoreAmbientSlots(savedSlots, legacyAmbientWave);
+      const slot = Number(activeSlot);
+      this.activeAmbientSlot = slot >= 0 && slot < Ambient.WAVE_SLOT_COUNT ? slot : 0;
+      this.ambientSlots.forEach((state, i) => {
+        this.ambientRuntime[i].looping = !!(state.curve && state.curve.length);
+      });
+      this.syncAmbientTrackLabels();
+    }
+
+    selectAmbientSlot(slotIndex) {
+      const next = Math.max(0, Math.min(Ambient.WAVE_SLOT_COUNT - 1, Number(slotIndex) || 0));
+      if (next === this.activeAmbientSlot) return this.activeAmbientSlot;
+      if (this.ambientRecording) this.finishAmbientRecord(true);
+      if (this.ambientDragging) this.endAmbientDrag();
+      const prev = this.activeAmbientSlot;
+      const prevRuntime = this.slotRuntime(prev);
+      const prevState = this.ambientSlots[prev];
+      if (!prevRuntime.recording && !prevState.holdTone && !(this.playing && prevState.curve && prevState.curve.length)) {
+        this.stopAmbientVoice(false, prev);
+      }
+      this.activeAmbientSlot = next;
+      const state = this.ambient;
+      const runtime = this.slotRuntime(next);
+      runtime.looping = !!(state.curve && state.curve.length);
+      if (state.holdTone || (this.playing && runtime.looping)) this.startAmbientVoice(next);
+      this.syncAmbientTrackLabels();
+      return this.activeAmbientSlot;
     }
 
     setAmbientVoice(voice) {
       if (Ambient.AMBIENT_VOICE_IDS.indexOf(voice) < 0) return;
-      const wasSounding = this.ambientSounding() || this.ambient.holdTone || this.ambientLooping;
+      const wasSounding = this.slotSounding(this.activeAmbientSlot) || this.ambient.holdTone || this.ambientLooping;
       this.ambient.voice = voice;
       if (this.ambientNodes) {
         this.stopAmbientVoice(true);
         if (wasSounding) this.startAmbientVoice();
       }
+      this.syncAmbientTrackLabels();
     }
 
     setAmbientRoot(midi) {
@@ -2858,62 +3006,75 @@
       this.ambient.loopBars = Ambient.AMBIENT_LOOP_BARS.indexOf(n) >= 0 ? n : 4;
     }
 
-    async startAmbientVoice() {
-      await this.ensureContext();
-      const nodes = this.graph && this.graph.tracks.ambientWave;
-      if (!nodes) return;
-      if (this.ambientNodes && this.ambientNodes.voiceId !== this.ambient.voice) {
-        this.stopAmbientVoice(true);
+    applySlotTone(slotIndex, x, y) {
+      const state = this.ambientSlots[slotIndex];
+      const runtime = this.slotRuntime(slotIndex);
+      if (!state) return;
+      state.x = Math.max(0, Math.min(1, x));
+      state.y = Math.max(0, Math.min(1, y));
+      if (runtime.nodes && this.ctx) {
+        const tone = this.ambientToneFromState(state, state.x, state.y);
+        applyAmbientTone(runtime.nodes, tone.freq, tone.filter, this.ctx.currentTime, true, {
+          scale: this.currentAmbientScale(),
+          x: state.x,
+          y: state.y,
+        });
       }
-      if (!this.ambientNodes) {
-        this.ambientNodes = createAmbientVoice(this.ctx, nodes.input, this.ambient.voice, this.currentAmbientScale());
-        const now = this.ctx.currentTime;
-        this.ambientNodes.env.gain.cancelScheduledValues(now);
-        this.ambientNodes.env.gain.setValueAtTime(0.0001, now);
-        this.ambientNodes.env.gain.setTargetAtTime(0.9, now, Math.max(0.03, this.ambientNodes.spec.attack * 0.45));
-        this.ambientPulseNext = now;
-      } else {
-        const now = this.ctx.currentTime;
-        this.ambientNodes.env.gain.cancelScheduledValues(now);
-        this.ambientNodes.env.gain.setTargetAtTime(0.9, now, 0.04);
-      }
-      this.applyAmbientXY(this.ambient.x, this.ambient.y, false);
     }
 
-    stopAmbientVoice(immediate) {
-      if (!this.ambientNodes || !this.ctx) {
-        this.ambientNodes = null;
+    async startAmbientVoice(slotIndex) {
+      const i = slotIndex == null ? this.activeAmbientSlot : slotIndex;
+      await this.ensureContext();
+      const trackId = Ambient.waveTrackId(i);
+      const nodes = this.graph && this.graph.tracks[trackId];
+      if (!nodes) return;
+      const state = this.ambientSlots[i];
+      const runtime = this.slotRuntime(i);
+      if (runtime.nodes && runtime.nodes.voiceId !== state.voice) {
+        this.stopAmbientVoice(true, i);
+      }
+      if (!runtime.nodes) {
+        runtime.nodes = createAmbientVoice(this.ctx, nodes.input, state.voice, this.currentAmbientScale());
+        const now = this.ctx.currentTime;
+        runtime.nodes.env.gain.cancelScheduledValues(now);
+        runtime.nodes.env.gain.setValueAtTime(0.0001, now);
+        runtime.nodes.env.gain.setTargetAtTime(0.9, now, Math.max(0.03, runtime.nodes.spec.attack * 0.45));
+        runtime.pulseNext = now;
+      } else {
+        const now = this.ctx.currentTime;
+        runtime.nodes.env.gain.cancelScheduledValues(now);
+        runtime.nodes.env.gain.setTargetAtTime(0.9, now, 0.04);
+      }
+      this.applySlotTone(i, state.x, state.y);
+    }
+
+    stopAmbientVoice(immediate, slotIndex) {
+      const i = slotIndex == null ? this.activeAmbientSlot : slotIndex;
+      const runtime = this.slotRuntime(i);
+      if (!runtime.nodes || !this.ctx) {
+        runtime.nodes = null;
         return;
       }
       const now = this.ctx.currentTime;
-      const nodes = this.ambientNodes;
+      const nodes = runtime.nodes;
       try {
         nodes.env.gain.cancelScheduledValues(now);
         if (immediate) {
           nodes.env.gain.setValueAtTime(0.0001, now);
           stopAmbientVoiceNodes(nodes, now);
-          this.ambientNodes = null;
+          runtime.nodes = null;
         } else {
           nodes.env.gain.setTargetAtTime(0.0001, now, 0.08);
           stopAmbientVoiceNodes(nodes, now + 0.45);
-          this.ambientNodes = null;
+          runtime.nodes = null;
         }
       } catch (e) {
-        this.ambientNodes = null;
+        runtime.nodes = null;
       }
     }
 
     applyAmbientXY(x, y, record) {
-      this.ambient.x = Math.max(0, Math.min(1, x));
-      this.ambient.y = Math.max(0, Math.min(1, y));
-      if (this.ambientNodes && this.ctx) {
-        const tone = this.ambientToneFromXY(this.ambient.x, this.ambient.y);
-        applyAmbientTone(this.ambientNodes, tone.freq, tone.filter, this.ctx.currentTime, true, {
-          scale: this.currentAmbientScale(),
-          x: this.ambient.x,
-          y: this.ambient.y,
-        });
-      }
+      this.applySlotTone(this.activeAmbientSlot, x, y);
       if (record && this.ambientRecording) {
         const t = Math.max(0, this.elapsed() - this.ambientRecordStart);
         const buf = this.ambientRecordBuf;
@@ -2962,6 +3123,7 @@
       this.ambientRecording = false;
       this.ambientRecordBuf = [];
       this.ambientLooping = this.ambient.curve.length > 0;
+      this.syncAmbientTrackLabels();
       if (!fromStop && !this.playing) this.play();
       if (this.ambientLooping) this.startAmbientVoice();
       return this.ambient.curve;
@@ -2972,6 +3134,7 @@
       this.ambientLooping = false;
       this.ambientRecording = false;
       this.ambientRecordBuf = [];
+      this.syncAmbientTrackLabels();
       if (!this.ambientDragging && !this.ambient.holdTone) this.stopAmbientVoice(false);
     }
 
@@ -2981,12 +3144,16 @@
     }
 
     syncAmbientTransport(playing) {
-      if (playing && this.ambient.curve.length && !this.ambientRecording) {
-        this.ambientLooping = true;
-        this.startAmbientVoice();
-      } else if (!playing && !this.ambientDragging && !this.ambient.holdTone && !this.ambientRecording) {
-        this.ambientLooping = !!(this.ambient.curve && this.ambient.curve.length);
-        this.stopAmbientVoice(false);
+      for (let i = 0; i < Ambient.WAVE_SLOT_COUNT; i++) {
+        const state = this.ambientSlots[i];
+        const runtime = this.slotRuntime(i);
+        if (playing && state.curve.length && !runtime.recording) {
+          runtime.looping = true;
+          this.startAmbientVoice(i);
+        } else if (!playing && !runtime.dragging && !state.holdTone && !runtime.recording) {
+          runtime.looping = !!(state.curve && state.curve.length);
+          this.stopAmbientVoice(false, i);
+        }
       }
     }
 
@@ -2994,39 +3161,46 @@
       if (this.ambientRecording && this.ambientRecordProgress() >= 1) {
         this.finishAmbientRecord(false);
       }
-      if (this.playing && this.ambientLooping && this.ambient.curve.length && !this.ambientDragging && !this.ambientRecording) {
-        const pt = Ambient.sampleCurve(this.ambient.curve, this.elapsed() % this.ambientLoopDuration(), this.ambientLoopDuration());
-        this.applyAmbientXY(pt.x, pt.y, false);
-        if (!this.ambientNodes) this.startAmbientVoice();
-      }
-      if (this.ambientNodes && this.ambient.trancePulse && this.ctx) {
-        this.scheduleLiveTrancePulse();
+      for (let i = 0; i < Ambient.WAVE_SLOT_COUNT; i++) {
+        const state = this.ambientSlots[i];
+        const runtime = this.slotRuntime(i);
+        if (this.playing && runtime.looping && state.curve.length && !runtime.dragging && !runtime.recording) {
+          const loopDur = this.ambientLoopDuration(i);
+          const pt = Ambient.sampleCurve(state.curve, this.elapsed() % loopDur, loopDur);
+          this.applySlotTone(i, pt.x, pt.y);
+          if (!runtime.nodes) this.startAmbientVoice(i);
+        }
+        if (runtime.nodes && state.trancePulse && this.ctx) {
+          this.scheduleLiveTrancePulse(i);
+        }
       }
     }
 
-    scheduleLiveTrancePulse() {
-      const nodes = this.ambientNodes;
+    scheduleLiveTrancePulse(slotIndex) {
+      const i = slotIndex == null ? this.activeAmbientSlot : slotIndex;
+      const runtime = this.slotRuntime(i);
+      const nodes = runtime.nodes;
       if (!nodes || !this.ctx) return;
       const step = 60 / this.masterBpm / 4;
       const now = this.ctx.currentTime;
-      if (!this.ambientPulseNext || this.ambientPulseNext < now - step) {
+      if (!runtime.pulseNext || runtime.pulseNext < now - step) {
         const origin = this.playing ? this.startedAt - this.pauseOffset : now;
         const elapsed = Math.max(0, now - origin);
-        this.ambientPulseNext = origin + Math.ceil(elapsed / step) * step;
-        if (this.ambientPulseNext < now) this.ambientPulseNext += step;
+        runtime.pulseNext = origin + Math.ceil(elapsed / step) * step;
+        if (runtime.pulseNext < now) runtime.pulseNext += step;
       }
       const horizon = now + 0.14;
-      while (this.ambientPulseNext < horizon) {
-        const when = this.ambientPulseNext;
+      while (runtime.pulseNext < horizon) {
+        const when = runtime.pulseNext;
         nodes.pulse.gain.setTargetAtTime(1, when, 0.008);
         nodes.pulse.gain.setTargetAtTime(0.18, when + step * 0.42, 0.035);
-        this.ambientPulseNext += step;
+        runtime.pulseNext += step;
       }
     }
 
-    renderAmbientWaveOffline(ctx, dest, durationSec) {
-      const state = this.ambient;
-      if (!state.curve || !state.curve.length) return;
+    renderAmbientWaveOffline(ctx, dest, durationSec, slotIndex) {
+      const state = this.ambientSlots[slotIndex == null ? 0 : slotIndex];
+      if (!state || !state.curve || !state.curve.length) return;
       const scale = this.currentAmbientScale();
       const voice = createAmbientVoice(ctx, dest, state.voice, scale);
       const loopDur = Ambient.loopDurationSec(state.loopBars, this.masterBpm);
@@ -3041,6 +3215,135 @@
       stopAmbientVoiceNodes(voice, durationSec);
     }
 
+    setMixdownDurationMode(mode) {
+      const n = Number(mode);
+      this.mixdownDurationMode = Mixdown.MIXDOWN_DURATION_MODES.indexOf(n) >= 0 ? n : 41;
+      this.mixdown.durationMode = this.mixdownDurationMode;
+    }
+
+    mixdownRecordElapsed() {
+      if (!this.mixdownRecording) return this.mixdown.durationSec || 0;
+      return Math.max(0, this.elapsed() - this.mixdownRecordStart);
+    }
+
+    mixdownRecordProgress() {
+      if (!this.mixdownRecording) return this.mixdown.recorded ? 1 : 0;
+      const mode = this.mixdownDurationMode;
+      if (!mode) return 0;
+      return Math.max(0, Math.min(1, this.mixdownRecordElapsed() / mode));
+    }
+
+    captureMixdownSample(force) {
+      if (!this.mixdownRecording || !Mixdown) return;
+      const t = this.mixdownRecordElapsed();
+      const frame = Mixdown.captureSnapshotFrame(this, t);
+      this.mixdown.master = Mixdown.pushMixPoint(this.mixdown.master, frame.master, force);
+      Object.keys(frame.tracks).forEach((id) => {
+        if (!this.mixdown.tracks[id]) this.mixdown.tracks[id] = [];
+        this.mixdown.tracks[id] = Mixdown.pushMixPoint(this.mixdown.tracks[id], frame.tracks[id], force);
+      });
+    }
+
+    async startMixdownRecord() {
+      await this.ensureContext();
+      if (this.mixdownRecording) return;
+      if (this.playing || this.paused) this.stop();
+      this.mixdown = Mixdown.defaultMixdownState();
+      this.mixdown.durationMode = this.mixdownDurationMode;
+      this.mixdown.playAutomated = false;
+      this.mixdownRecording = true;
+      await this.play();
+      this.mixdownRecordStart = this.elapsed();
+      this.captureMixdownSample(true);
+    }
+
+    stopMixdownRecord(fromTransportStop) {
+      if (!this.mixdownRecording) return this.mixdown;
+      this.captureMixdownSample(true);
+      const elapsed = this.mixdownRecordElapsed();
+      this.mixdownRecording = false;
+      this.mixdown.recorded = Mixdown.mixdownHasAutomation({
+        recorded: true,
+        master: this.mixdown.master,
+        tracks: this.mixdown.tracks,
+      });
+      this.mixdown.durationSec = Math.max(0.05, elapsed);
+      this.mixdown.durationMode = this.mixdownDurationMode;
+      this.mixdown.playAutomated = !!this.mixdown.recorded;
+      return this.mixdown;
+    }
+
+    clearMixdown() {
+      this.mixdownRecording = false;
+      this.mixdownRecordStart = 0;
+      const mode = this.mixdownDurationMode;
+      this.mixdown = Mixdown.defaultMixdownState();
+      this.mixdown.durationMode = mode;
+    }
+
+    setPlayAutomatedMix(on) {
+      this.mixdown.playAutomated = !!on && !!this.mixdown.recorded;
+      if (this.mixdown.playAutomated && this.playing) this.applyMixdownAt(this.elapsed());
+    }
+
+    applyMixdownAt(t) {
+      if (!this.mixdown || !this.mixdown.recorded || !Mixdown) return null;
+      const ids = this.tracks.map((track) => track.id);
+      const sampled = Mixdown.sampleMixdownAt(this.mixdown, t, ids);
+      this.masterVolume = sampled.master;
+      this.tracks.forEach((track) => {
+        const pt = sampled.tracks[track.id];
+        if (!pt) return;
+        track.volume = pt.v;
+        track.mute = !!pt.mute;
+        track.solo = !!pt.solo;
+      });
+      this.applyMix();
+      return sampled;
+    }
+
+    tickMixdown() {
+      if (this.mixdownRecording) {
+        this.captureMixdownSample(false);
+        const mode = this.mixdownDurationMode;
+        if (mode && this.mixdownRecordElapsed() >= mode) {
+          this.stopMixdownRecord(false);
+        }
+        return;
+      }
+      if (this.playing && this.mixdown.playAutomated && this.mixdown.recorded) {
+        this.applyMixdownAt(this.elapsed());
+      }
+    }
+
+    shouldHonorMixdownExport(force) {
+      return !!(force || (this.mixdown && this.mixdown.recorded && this.mixdown.playAutomated));
+    }
+
+    scheduleMixdownOffline(master, gainNodes, durationSec) {
+      if (!this.shouldHonorMixdownExport(this._exportMixdown) || !Mixdown) return;
+      const ids = this.tracks.map((track) => track.id);
+      const step = 0.02;
+      const first = Mixdown.sampleMixdownAt(this.mixdown, 0, ids);
+      master.gain.cancelScheduledValues(0);
+      master.gain.setValueAtTime(first.master, 0);
+      ids.forEach((id) => {
+        const node = gainNodes[id];
+        if (!node) return;
+        node.gain.cancelScheduledValues(0);
+        node.gain.setValueAtTime(first.gains[id] || 0, 0);
+      });
+      for (let t = step; t <= durationSec + 0.0001; t += step) {
+        const sample = Mixdown.sampleMixdownAt(this.mixdown, t, ids);
+        master.gain.linearRampToValueAtTime(sample.master, t);
+        ids.forEach((id) => {
+          const node = gainNodes[id];
+          if (!node) return;
+          node.gain.linearRampToValueAtTime(sample.gains[id] || 0, t);
+        });
+      }
+    }
+
     snapshot() {
       return {
         presetId: this.presetId,
@@ -3050,7 +3353,11 @@
         loop: this.loop,
         blankActive: this.blankActive,
         sequencer: this.cloneSequencer(),
-        ambientWave: Ambient.cloneAmbientState(this.ambient),
+        ambientWave: Ambient.cloneAmbientState(this.ambientSlots[0]),
+        ambientWaves: Ambient.cloneAmbientSlots(this.ambientSlots),
+        activeAmbientSlot: this.activeAmbientSlot,
+        mixdown: Mixdown.cloneMixdownState(this.mixdown),
+        mixdownDurationMode: this.mixdownDurationMode,
         modAmount: this.modAmount,
         tracks: this.tracks.map((t) => ({
           id: t.id,
@@ -3117,18 +3424,24 @@
             track.locked = true;
           }
         });
-        if (!snap.tracks.some((saved) => saved.id === "ambientWave")) {
-          const track = this.tracks.find((t) => t.id === "ambientWave");
-          if (track) {
+        Ambient.WAVE_TRACK_IDS.forEach((id) => {
+          if (!snap.tracks.some((saved) => saved.id === id)) {
+            const track = this.tracks.find((t) => t.id === id);
+            if (!track) return;
             track.volume = 0.78;
             track.mute = false;
             track.solo = false;
             track.locked = true;
           }
-        }
+        });
       }
       this.restoreSequencer(snap.sequencer);
-      this.restoreAmbientWave(snap.ambientWave);
+      this.restoreAmbientSlots(snap.ambientWaves, snap.ambientWave, snap.activeAmbientSlot);
+      this.mixdownDurationMode = Mixdown.MIXDOWN_DURATION_MODES.indexOf(Number(snap.mixdownDurationMode)) >= 0
+        ? Number(snap.mixdownDurationMode)
+        : (snap.mixdown && Mixdown.MIXDOWN_DURATION_MODES.indexOf(Number(snap.mixdown.durationMode)) >= 0 ? Number(snap.mixdown.durationMode) : 41);
+      this.mixdown = Mixdown.restoreMixdownState(snap.mixdown);
+      this.mixdownRecording = false;
       if (Array.isArray(snap.tracks)) {
         snap.tracks.forEach((saved) => {
           const track = this.tracks.find((t) => t.id === saved.id);
@@ -3210,13 +3523,16 @@
       };
     }
 
-    async renderWav(durationSec) {
+    async renderWav(durationSec, opts) {
       const sampleRate = 44100;
       const length = Math.floor(sampleRate * durationSec);
       const offline = new OfflineAudioContext(2, length, sampleRate);
       const noise = makeNoise(offline);
       const master = offline.createGain();
       master.gain.value = this.masterVolume;
+      this._exportMixdown = !!(opts && opts.mixdown);
+      const honorMixdown = this.shouldHonorMixdownExport(this._exportMixdown);
+      const gainNodes = {};
       const filter = offline.createBiquadFilter();
       filter.type = "lowpass";
       filter.frequency.value = 14500;
@@ -3265,6 +3581,11 @@
         gain.connect(master);
         gain.connect(send);
         send.connect(reverb);
+        gainNodes[track.id] = gain;
+        if (honorMixdown) {
+          const first = Mixdown.sampleMixdownAt(this.mixdown, 0, this.tracks.map((t) => t.id));
+          gain.gain.value = first.gains[track.id] || 0;
+        }
 
         if (track.source === "file" && track.buffer) {
           const src = offline.createBufferSource();
@@ -3276,8 +3597,8 @@
           return;
         }
 
-        if (track.id === "ambientWave") {
-          this.renderAmbientWaveOffline(offline, input, durationSec);
+        if (Ambient.isAmbientWaveTrackId(track.id)) {
+          this.renderAmbientWaveOffline(offline, input, durationSec, Ambient.waveSlotIndexFromTrackId(track.id));
           return;
         }
         if (track.custom) return;
@@ -3293,8 +3614,35 @@
         }
       });
 
+      if (honorMixdown) {
+        master.gain.value = Mixdown.sampleMixdownAt(this.mixdown, 0, this.tracks.map((t) => t.id)).master;
+        this.scheduleMixdownOffline(master, gainNodes, durationSec);
+      }
+
       const rendered = await offline.startRendering();
-      return normalizeAndEncode(rendered);
+      this._exportMixdown = false;
+      const encoded = normalizeAndEncode(rendered);
+      encoded.windowRms = this.bufferWindowRms(rendered, 0.45);
+      return encoded;
+    }
+
+    bufferWindowRms(buffer, windowSec) {
+      const win = Math.max(1, Math.floor(buffer.sampleRate * (windowSec || 0.45)));
+      const windows = [];
+      for (let start = 0; start < buffer.length; start += win) {
+        let sumSq = 0;
+        let count = 0;
+        const end = Math.min(buffer.length, start + win);
+        for (let c = 0; c < buffer.numberOfChannels; c++) {
+          const data = buffer.getChannelData(c);
+          for (let i = start; i < end; i++) {
+            sumSq += data[i] * data[i];
+            count += 1;
+          }
+        }
+        windows.push(Math.sqrt(sumSq / Math.max(1, count)));
+      }
+      return windows;
     }
 
     scheduleTrackStepOffline(ctx, dest, track, preset, step, time, stepDur, noise) {

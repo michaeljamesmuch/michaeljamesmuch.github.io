@@ -18,8 +18,12 @@
   const {
     AMBIENT_VOICES,
     AMBIENT_RANGES,
+    WAVE_SLOT_COUNT,
     rootChoices,
     noteName,
+    waveSlotLabel,
+    slotHasRecording,
+    isAmbientWaveTrackId,
   } = window.StudioAmbient;
   const SAVE_KEY = "michaels-studio-mixer-saves";
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -103,6 +107,19 @@
     btnScaleHighlight: document.getElementById("btnScaleHighlight"),
     btnScaleOnly: document.getElementById("btnScaleOnly"),
     keyboard: document.getElementById("keyboard"),
+    waveSlotRow: document.getElementById("waveSlotRow"),
+    mixdownBar: document.getElementById("mixdownBar"),
+    mixdownDur41: document.getElementById("mixdownDur41"),
+    mixdownDur70: document.getElementById("mixdownDur70"),
+    mixdownDurFree: document.getElementById("mixdownDurFree"),
+    btnRecordMixdown: document.getElementById("btnRecordMixdown"),
+    btnStopMixdown: document.getElementById("btnStopMixdown"),
+    btnPlayAutomated: document.getElementById("btnPlayAutomated"),
+    btnExportMixdown: document.getElementById("btnExportMixdown"),
+    btnClearMixdown: document.getElementById("btnClearMixdown"),
+    mixdownClock: document.getElementById("mixdownClock"),
+    mixdownProgress: document.getElementById("mixdownProgress"),
+    mixdownStatus: document.getElementById("mixdownStatus"),
     ambientPad: document.getElementById("ambientPad"),
     ambientCanvas: document.getElementById("ambientCanvas"),
     ambientReadout: document.getElementById("ambientReadout"),
@@ -230,7 +247,7 @@
     const bpm = engine.effectiveBpm(track);
     const seq = !!track.sequencer;
     return `
-      <article class="channel${track.custom ? " custom" : ""}${seq ? " sequencer" : ""}${track.id === "ambientWave" ? " ambient" : ""}" data-track="${track.id}">
+      <article class="channel${track.custom ? " custom" : ""}${seq ? " sequencer" : ""}${isAmbientWaveTrackId(track.id) ? " ambient" : ""}" data-track="${track.id}">
         <div class="channel-accent" style="background:${track.color}"></div>
         <div class="channel-head">
           <h3>${track.name}</h3>
@@ -278,7 +295,7 @@
           <button type="button" class="btn mute${track.mute ? " on" : ""}" data-mute="${track.id}" aria-pressed="${track.mute}">M</button>
           <button type="button" class="btn solo${track.solo ? " on" : ""}" data-solo="${track.id}" aria-pressed="${track.solo}">S</button>
         </div>
-        ${track.id === "ambientWave" ? `<p class="file-name">Playing the Ambient Wave Pad</p>` : seq ? `<p class="file-name">Playing your sequenced pattern</p>` : `
+        ${isAmbientWaveTrackId(track.id) ? `<p class="file-name">${slotHasRecording(engine.ambientSlots[StudioAmbient.waveSlotIndexFromTrackId(track.id)]) ? "Playing this recorded Ambient Wave slot" : "Record a wave on this slot to hear it in the mix"}</p>` : seq ? `<p class="file-name">Playing your sequenced pattern</p>` : `
         <div class="file-row">
           <button type="button" class="btn" data-import="${track.id}">Load WAV/MP3</button>
           ${track.custom ? "" : `<button type="button" class="btn" data-synth="${track.id}">Use Synth</button>`}
@@ -298,11 +315,35 @@
     if (!track) return;
     track.volume = Math.max(0, Math.min(1, pct / 100));
     engine.applyMix();
+    if (engine.mixdownRecording) engine.captureMixdownSample(true);
+    syncFaderUi(id);
+  }
+
+  function syncFaderUi(id) {
+    const track = engine.tracks.find((t) => t.id === id);
+    if (!track) return;
     document.querySelectorAll(`[data-vol="${id}"]`).forEach((el) => {
       el.value = String(Math.round(track.volume * 100));
     });
     const label = document.querySelector(`[data-vol-label="${id}"]`);
     if (label) label.textContent = volLabel(track.volume);
+    const muteBtn = document.querySelector(`[data-mute="${id}"]`);
+    if (muteBtn) {
+      muteBtn.classList.toggle("on", !!track.mute);
+      muteBtn.setAttribute("aria-pressed", String(!!track.mute));
+    }
+    const soloBtn = document.querySelector(`[data-solo="${id}"]`);
+    if (soloBtn) {
+      soloBtn.classList.toggle("on", !!track.solo);
+      soloBtn.setAttribute("aria-pressed", String(!!track.solo));
+    }
+  }
+
+  function syncAutomatedDeskUi() {
+    if (!(engine.mixdown.playAutomated && engine.mixdown.recorded && engine.playing && !engine.mixdownRecording)) return;
+    engine.tracks.forEach((track) => syncFaderUi(track.id));
+    els.masterVol.value = String(Math.round(engine.masterVolume * 100));
+    els.masterVolValue.textContent = volLabel(engine.masterVolume);
   }
 
   function setTrackBpm(id, bpm) {
@@ -376,6 +417,7 @@
         const track = engine.tracks.find((t) => t.id === el.getAttribute("data-mute"));
         track.mute = !track.mute;
         engine.applyMix();
+        if (engine.mixdownRecording) engine.captureMixdownSample(true);
         renderChannels();
       });
     });
@@ -384,6 +426,7 @@
         const track = engine.tracks.find((t) => t.id === el.getAttribute("data-solo"));
         track.solo = !track.solo;
         engine.applyMix();
+        if (engine.mixdownRecording) engine.captureMixdownSample(true);
         renderChannels();
       });
     });
@@ -1067,11 +1110,16 @@
     updatePlayhead();
     drawAmbientPad();
     updateAmbientChrome();
+    updateMixdownChrome();
+    syncAutomatedDeskUi();
   }
 
   engine.onTick = updateTransportUi;
 
-  els.btnPlay.addEventListener("click", () => engine.play());
+  els.btnPlay.addEventListener("click", async () => {
+    await engine.play();
+    updateTransportUi();
+  });
   els.btnPause.addEventListener("click", () => engine.pause());
   els.btnStop.addEventListener("click", () => engine.stop());
   els.btnLoop.addEventListener("click", () => {
@@ -1106,6 +1154,7 @@
     els.masterVol.value = String(Math.round(engine.masterVolume * 100));
     els.masterVolValue.textContent = volLabel(engine.masterVolume);
     engine.applyMix();
+    if (engine.mixdownRecording) engine.captureMixdownSample(true);
   }
   els.masterVol.addEventListener("input", () => setMasterVol(Number(els.masterVol.value)));
   els.masterVolDown.addEventListener("click", () => setMasterVol(Math.round(engine.masterVolume * 100) - 5));
@@ -1166,6 +1215,7 @@
     renderKeysVoices();
     renderWheels();
     renderAmbientPad();
+    updateMixdownChrome();
     els.mixStatus.textContent = "Loaded “" + saves[idx].name + "”.";
   });
 
@@ -1192,7 +1242,9 @@
     els.exportStatus.textContent = "Rendering your mix…";
     els.btnExport.disabled = true;
     try {
-      const result = await engine.renderWav(engine.exportDuration);
+      const result = await engine.renderWav(engine.exportDuration, {
+        mixdown: !!(engine.mixdown.recorded && engine.mixdown.playAutomated),
+      });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(result.blob);
       a.download = "michaels-studio-mix-" + engine.exportDuration + "s.wav";
@@ -1465,9 +1517,21 @@
     els.ambientReadout.textContent = tone.readout;
   }
 
+  let lastAmbientRecording = false;
+  let lastAmbientCurveLen = 0;
+
   function updateAmbientChrome() {
     if (!els.btnAmbientRecord) return;
     const rec = engine.ambientRecording;
+    const curveLen = (engine.ambient.curve || []).length;
+    if (lastAmbientRecording && !rec) {
+      renderWaveSlots();
+      renderChannels();
+    } else if (curveLen !== lastAmbientCurveLen) {
+      renderWaveSlots();
+    }
+    lastAmbientRecording = rec;
+    lastAmbientCurveLen = curveLen;
     els.btnAmbientRecord.classList.toggle("on", rec);
     els.btnAmbientRecord.textContent = rec ? "Recording Wave…" : "Record Wave";
     els.ambientProgress.style.width = Math.round((rec ? engine.ambientRecordProgress() : (engine.ambientLooping && engine.playing ? ((engine.elapsed() % engine.ambientLoopDuration()) / engine.ambientLoopDuration()) : 0)) * 100) + "%";
@@ -1489,6 +1553,7 @@
       btn.addEventListener("click", () => {
         engine.setAmbientVoice(voice.id);
         renderAmbientPad();
+        renderChannels();
       });
       els.ambientVoiceRow.appendChild(btn);
     });
@@ -1523,8 +1588,74 @@
       btn.classList.toggle("on", engine.ambient.loopBars === bars);
       btn.setAttribute("aria-pressed", String(engine.ambient.loopBars === bars));
     });
+    renderWaveSlots();
     drawAmbientPad();
     updateAmbientChrome();
+  }
+
+  function renderWaveSlots() {
+    if (!els.waveSlotRow) return;
+    els.waveSlotRow.innerHTML = "";
+    for (let i = 0; i < WAVE_SLOT_COUNT; i++) {
+      const state = engine.ambientSlots[i];
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn toggle" + (engine.activeAmbientSlot === i ? " on" : "");
+      btn.setAttribute("data-wave-slot", String(i));
+      btn.setAttribute("role", "tab");
+      btn.setAttribute("aria-selected", String(engine.activeAmbientSlot === i));
+      const recorded = slotHasRecording(state);
+      btn.innerHTML = (recorded ? '<span class="slot-dot" aria-hidden="true"></span>' : "") + waveSlotLabel(i, state);
+      btn.addEventListener("click", () => {
+        engine.selectAmbientSlot(i);
+        ambientTrail = [];
+        renderAmbientPad();
+        renderChannels();
+      });
+      els.waveSlotRow.appendChild(btn);
+    }
+  }
+
+  function formatMixdownTime(sec) {
+    const s = Math.max(0, sec || 0);
+    const m = Math.floor(s / 60);
+    const r = s - m * 60;
+    return m + ":" + (r < 10 ? "0" : "") + r.toFixed(1);
+  }
+
+  function updateMixdownChrome() {
+    if (!els.btnRecordMixdown) return;
+    const rec = engine.mixdownRecording;
+    const mode = engine.mixdownDurationMode;
+    els.mixdownDur41.classList.toggle("on", mode === 41);
+    els.mixdownDur70.classList.toggle("on", mode === 70);
+    els.mixdownDurFree.classList.toggle("on", mode === 0);
+    els.btnRecordMixdown.classList.toggle("recording", rec);
+    els.btnRecordMixdown.classList.toggle("on", rec);
+    els.btnRecordMixdown.textContent = rec ? "Recording Mixdown…" : "Record Mixdown";
+    els.mixdownBar.classList.toggle("recording", rec);
+    els.btnPlayAutomated.classList.toggle("on", !!engine.mixdown.playAutomated);
+    els.btnPlayAutomated.setAttribute("aria-pressed", String(!!engine.mixdown.playAutomated));
+    els.btnPlayAutomated.disabled = !engine.mixdown.recorded;
+    const clock = rec ? engine.mixdownRecordElapsed() : (engine.mixdown.recorded ? engine.mixdown.durationSec : 0);
+    els.mixdownClock.textContent = formatMixdownTime(clock);
+    const progress = rec
+      ? (mode ? engine.mixdownRecordProgress() : Math.min(1, clock / 70))
+      : (engine.mixdown.recorded && engine.playing && engine.mixdown.playAutomated
+        ? Math.min(1, engine.elapsed() / Math.max(0.05, engine.mixdown.durationSec))
+        : (engine.mixdown.recorded ? 1 : 0));
+    els.mixdownProgress.style.width = Math.round(progress * 100) + "%";
+    if (rec) {
+      els.mixdownStatus.textContent = mode
+        ? "Recording your live fader ride. Move any slider, Mute, or Solo. Auto-stops at " + mode + " seconds."
+        : "Free Run recording. Ride the faders, then tap Stop Mixdown when the performance is finished.";
+    } else if (engine.mixdown.recorded) {
+      els.mixdownStatus.textContent = engine.mixdown.playAutomated
+        ? "Live Mixdown saved. Play Automated Mix is on — press Play to watch the faders ride themselves, or export the performance to WAV."
+        : "Live Mixdown saved. Turn on Play Automated Mix to replay the fader ride, or export it to WAV.";
+    } else {
+      els.mixdownStatus.textContent = "Choose 41s, 70s, or Free Run, then tap Record Mixdown and ride the faders.";
+    }
   }
 
   function bindAmbientPad() {
@@ -1592,11 +1723,13 @@
   els.btnAmbientStopRec.addEventListener("click", () => {
     engine.finishAmbientRecord(false);
     renderAmbientPad();
+    renderChannels();
   });
   els.btnAmbientClear.addEventListener("click", () => {
     engine.clearAmbientWave();
     ambientTrail = [];
     renderAmbientPad();
+    renderChannels();
   });
   [2, 4, 8].forEach((bars) => {
     els["btnAmbientBars" + bars].addEventListener("click", () => {
@@ -1605,6 +1738,59 @@
     });
   });
   window.addEventListener("resize", () => drawAmbientPad());
+
+  function setMixdownDuration(mode) {
+    engine.setMixdownDurationMode(mode);
+    updateMixdownChrome();
+  }
+  els.mixdownDur41.addEventListener("click", () => setMixdownDuration(41));
+  els.mixdownDur70.addEventListener("click", () => setMixdownDuration(70));
+  els.mixdownDurFree.addEventListener("click", () => setMixdownDuration(0));
+  els.btnRecordMixdown.addEventListener("click", async () => {
+    await engine.startMixdownRecord();
+    updateMixdownChrome();
+  });
+  els.btnStopMixdown.addEventListener("click", () => {
+    engine.stopMixdownRecord(false);
+    updateMixdownChrome();
+    renderChannels();
+    syncMasterControls();
+  });
+  els.btnPlayAutomated.addEventListener("click", () => {
+    engine.setPlayAutomatedMix(!engine.mixdown.playAutomated);
+    updateMixdownChrome();
+  });
+  els.btnClearMixdown.addEventListener("click", () => {
+    engine.clearMixdown();
+    updateMixdownChrome();
+  });
+  els.btnExportMixdown.addEventListener("click", async () => {
+    if (!engine.mixdown.recorded) {
+      els.mixdownStatus.textContent = "Record a Live Mixdown first, then export it to WAV.";
+      return;
+    }
+    const duration = engine.mixdown.durationMode || engine.mixdown.durationSec || engine.exportDuration;
+    els.mixdownStatus.textContent = "Rendering your Live Mixdown…";
+    els.btnExportMixdown.disabled = true;
+    try {
+      const prev = engine.mixdown.playAutomated;
+      engine.mixdown.playAutomated = true;
+      const result = await engine.renderWav(duration, { mixdown: true });
+      engine.mixdown.playAutomated = prev || true;
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(result.blob);
+      a.download = "michaels-studio-live-mixdown-" + Math.round(duration) + "s.wav";
+      a.click();
+      window.__lastMixdownExport = result;
+      els.mixdownStatus.textContent = "Downloaded a " + result.duration.toFixed(1) + "s Live Mixdown WAV. Peak was normalized for clean playback.";
+      updateMixdownChrome();
+    } catch (err) {
+      console.error(err);
+      els.mixdownStatus.textContent = "Live Mixdown export failed. Try again after pressing Play once.";
+    } finally {
+      els.btnExportMixdown.disabled = false;
+    }
+  });
 
   fillSelects();
   renderAssignButtons();
@@ -1636,6 +1822,7 @@
       renderChannels();
       renderSequencer();
       renderAmbientPad();
+      updateMixdownChrome();
     },
     setTrackVolume,
     setTrackBpm,
@@ -1705,6 +1892,20 @@
       lastTake = take;
     },
     renderAmbientPad,
+    renderChannels,
     ambientTone: () => engine.ambientToneFromXY(engine.ambient.x, engine.ambient.y),
+    selectAmbientSlot: (i) => {
+      engine.selectAmbientSlot(i);
+      renderAmbientPad();
+      renderChannels();
+      return engine.activeAmbientSlot;
+    },
+    startMixdownRecord: () => engine.startMixdownRecord(),
+    stopMixdownRecord: () => engine.stopMixdownRecord(false),
+    clearMixdown: () => {
+      engine.clearMixdown();
+      updateMixdownChrome();
+    },
+    exportMixdownWav: (sec) => engine.renderWav(sec || engine.mixdown.durationSec || engine.exportDuration, { mixdown: true }),
   };
 })();

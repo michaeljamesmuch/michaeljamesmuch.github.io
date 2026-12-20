@@ -28,6 +28,9 @@
   const ROOT_MAX = 72;
   const DEFAULT_ROOT = 48;
   const MAX_CURVE_POINTS = 720;
+  const WAVE_SLOT_COUNT = 4;
+  const WAVE_TRACK_IDS = ["ambientWave", "ambientWave2", "ambientWave3", "ambientWave4"];
+  const WAVE_SLOT_COLORS = ["#d4af37", "#6aa7e0", "#3dcc8a", "#e06a5c"];
 
   function clamp(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
@@ -63,6 +66,76 @@
       y: 0.5,
       curve: [],
     };
+  }
+
+  function waveTrackId(slotIndex) {
+    const i = Math.max(0, Math.min(WAVE_SLOT_COUNT - 1, Number(slotIndex) || 0));
+    return WAVE_TRACK_IDS[i];
+  }
+
+  function waveSlotIndexFromTrackId(id) {
+    return WAVE_TRACK_IDS.indexOf(id);
+  }
+
+  function isAmbientWaveTrackId(id) {
+    return waveSlotIndexFromTrackId(id) >= 0;
+  }
+
+  function voiceDisplayName(voiceId) {
+    const found = AMBIENT_VOICES.find((v) => v.id === voiceId);
+    return found ? found.name : "Warm Organ";
+  }
+
+  function slotHasRecording(state) {
+    return !!(state && Array.isArray(state.curve) && state.curve.length);
+  }
+
+  function waveSlotLabel(slotIndex, state, opts) {
+    const n = (Number(slotIndex) || 0) + 1;
+    const recorded = slotHasRecording(state);
+    const showVoice = recorded || (opts && opts.alwaysVoice);
+    if (!showVoice) return "Wave " + n;
+    return "Wave " + n + " · " + voiceDisplayName(state && state.voice);
+  }
+
+  function defaultAmbientSlots() {
+    const slots = [];
+    for (let i = 0; i < WAVE_SLOT_COUNT; i++) slots.push(defaultAmbientState());
+    return slots;
+  }
+
+  function emptyAmbientRuntime() {
+    const runtime = [];
+    for (let i = 0; i < WAVE_SLOT_COUNT; i++) {
+      runtime.push({
+        dragging: false,
+        recording: false,
+        recordStart: 0,
+        recordBuf: [],
+        looping: false,
+        pulseNext: 0,
+        nodes: null,
+      });
+    }
+    return runtime;
+  }
+
+  function cloneAmbientSlots(slots) {
+    const next = defaultAmbientSlots();
+    if (!Array.isArray(slots)) return next;
+    for (let i = 0; i < WAVE_SLOT_COUNT; i++) {
+      next[i] = restoreAmbientState(slots[i]);
+    }
+    return next;
+  }
+
+  function restoreAmbientSlots(savedSlots, legacyAmbientWave) {
+    if (Array.isArray(savedSlots) && savedSlots.length) {
+      return cloneAmbientSlots(savedSlots);
+    }
+    const next = defaultAmbientSlots();
+    if (legacyAmbientWave) next[0] = restoreAmbientState(legacyAmbientWave);
+    return next;
   }
 
   function cloneCurve(curve) {
@@ -295,6 +368,19 @@
     ROOT_MAX,
     DEFAULT_ROOT,
     MAX_CURVE_POINTS,
+    WAVE_SLOT_COUNT,
+    WAVE_TRACK_IDS,
+    WAVE_SLOT_COLORS,
+    waveTrackId,
+    waveSlotIndexFromTrackId,
+    isAmbientWaveTrackId,
+    voiceDisplayName,
+    slotHasRecording,
+    waveSlotLabel,
+    defaultAmbientSlots,
+    emptyAmbientRuntime,
+    cloneAmbientSlots,
+    restoreAmbientSlots,
     midiToFreq,
     noteName,
     rootChoices,

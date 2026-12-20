@@ -43,7 +43,7 @@ button, input, select {
   margin: 0 auto;
 }
 
-.topbar, .preset-bar, .transport, .master-strip, .utility-card, .channel, .foot, .seq-panel, .voice-panel, .live-panel, .ambient-panel {
+.topbar, .preset-bar, .transport, .master-strip, .utility-card, .channel, .foot, .seq-panel, .voice-panel, .live-panel, .ambient-panel, .mixdown-bar {
   background: linear-gradient(180deg, var(--panel-2), var(--panel));
   border: 1px solid var(--line);
   border-radius: var(--radius);
@@ -110,6 +110,13 @@ h2 {
 
 .preset-bar, .transport, .master-strip, .utility-bar, .console, .foot, .seq-panel, .voice-panel, .live-panel, .ambient-panel {
   margin-top: 14px;
+}
+
+.console {
+  padding: 0;
+  background: transparent;
+  border: 0;
+  box-shadow: none;
 }
 
 .preset-bar, .transport, .master-strip, .foot, .seq-panel, .voice-panel, .live-panel, .ambient-panel {
@@ -869,6 +876,71 @@ input[type="range"]::-moz-range-thumb {
 .ambient-controls .select-label { min-width: 160px; }
 
 .channel.ambient { border-color: #8a7330; }
+.channel.ambient h3 {
+  font-size: 16px;
+  line-height: 1.2;
+}
+
+.wave-slot-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.wave-slot-row .btn {
+  min-height: 64px;
+  font-size: 18px;
+  padding: 8px 10px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.wave-slot-row .btn .slot-dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  margin-right: 8px;
+  background: #3dcc8a;
+  box-shadow: 0 0 10px rgba(61, 204, 138, 0.7);
+  vertical-align: middle;
+}
+
+.mixdown-bar {
+  position: sticky;
+  top: 8px;
+  z-index: 30;
+  padding: 16px 18px;
+  margin-bottom: 12px;
+}
+
+.mixdown-bar .btn.play,
+.mixdown-actions .btn {
+  min-height: 56px;
+  font-size: 17px;
+}
+
+.mixdown-readouts {
+  display: grid;
+  grid-template-columns: minmax(140px, 200px) minmax(0, 1fr);
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+}
+
+.mixdown-progress { margin-top: 0; height: 22px; }
+
+.mixdown-bar.recording {
+  border-color: #e06a5c;
+  box-shadow: 0 0 22px rgba(224, 106, 92, 0.28);
+}
+
+.btn.record-live.on,
+.btn.record-live.recording {
+  background: linear-gradient(180deg, #a33b32, #6e241e);
+  border-color: var(--rose);
+}
 
 @media (max-width: 1100px) {
   .channel-rack { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
@@ -898,6 +970,11 @@ input[type="range"]::-moz-range-thumb {
   .btn.pad { min-height: 74px; font-size: 15px; }
   .ambient-pad { max-width: 100%; }
   .ambient-voice-row .btn { flex: 1 1 42%; min-width: 0; max-width: 100%; }
+  .wave-slot-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .wave-slot-row .btn { min-height: 72px; font-size: 16px; }
+  .mixdown-bar { top: 0; padding: 12px; }
+  .mixdown-readouts { grid-template-columns: 1fr; }
+  .mixdown-actions .btn { flex: 1 1 46%; }
   .seq-grid.beat {
     grid-template-columns: 104px repeat(var(--steps), minmax(44px, 1fr));
     min-width: calc(104px + var(--steps) * 48px);

@@ -8,6 +8,7 @@
   <pre id="results">running</pre>
   <script src="../js/patterns.js"></script>
   <script src="../js/ambient.js"></script>
+  <script src="../js/mixdown.js"></script>
   <script src="../js/engine.js"></script>
   <script>
     const results = [];
@@ -80,6 +81,7 @@
 
     const engine = new MixerEngine();
     assert("mixer has an Ambient Wave channel", !!engine.tracks.find((t) => t.id === "ambientWave"), engine.tracks.map((t) => t.id).join(","));
+    assert("mixer also has Wave 2-4 channels", ["ambientWave2", "ambientWave3", "ambientWave4"].every((id) => engine.tracks.find((t) => t.id === id)), engine.tracks.map((t) => t.id).join(","));
     engine.ambient.curve = [{ t: 0, x: 0.2, y: 0.2 }, { t: 8, x: 0.8, y: 0.9 }];
     engine.ambient.voice = "goa";
     engine.ambient.trancePulse = true;

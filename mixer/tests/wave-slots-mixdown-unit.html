@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Wave slots and Live Mixdown unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/patterns.js"></script>
+  <script src="../js/ambient.js"></script>
+  <script src="../js/mixdown.js"></script>
+  <script src="../js/engine.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    const A = StudioAmbient;
+    const M = StudioMixdown;
+    assert("there are four wave slots", A.WAVE_SLOT_COUNT === 4, String(A.WAVE_SLOT_COUNT));
+    assert("slot 0 keeps the legacy ambientWave track id", A.waveTrackId(0) === "ambientWave", A.waveTrackId(0));
+    assert("slots 1-3 use ambientWave2-4", A.waveTrackId(1) === "ambientWave2" && A.waveTrackId(3) === "ambientWave4", A.WAVE_TRACK_IDS.join(","));
+    assert("empty slot label is Wave 2", A.waveSlotLabel(1, A.defaultAmbientState()) === "Wave 2", A.waveSlotLabel(1, A.defaultAmbientState()));
+    const oceanState = A.restoreAmbientState({ voice: "ocean", curve: [{ t: 0, x: 0.2, y: 0.2 }, { t: 8, x: 0.8, y: 0.9 }] });
+    assert("recorded slot label includes the voice name", A.waveSlotLabel(0, oceanState) === "Wave 1 · Ocean Waves", A.waveSlotLabel(0, oceanState));
+
+    const fade = [
+      { t: 0, v: 0, mute: false, solo: false },
+      { t: 2, v: 0.9, mute: false, solo: false },
+    ];
+    const mid = M.sampleCurve(fade, 1, { v: 0, mute: false, solo: false });
+    assert("fader automation interpolates halfway", Math.abs(mid.v - 0.45) < 0.001, JSON.stringify(mid));
+    const held = M.sampleCurve(fade, 4, { v: 0, mute: false, solo: false });
+    assert("fader automation holds the last ride value", Math.abs(held.v - 0.9) < 0.001, JSON.stringify(held));
+
+    const muteCurve = [
+      { t: 0, v: 0.8, mute: false, solo: false },
+      { t: 1, v: 0.8, mute: true, solo: false },
+    ];
+    assert("mute steps at the recorded event", M.sampleCurve(muteCurve, 0.4).mute === false && M.sampleCurve(muteCurve, 1.1).mute === true, "");
+
+    const sampled = M.sampleMixdownAt({
+      recorded: true,
+      master: [{ t: 0, v: 0.5, mute: false, solo: false }, { t: 2, v: 1, mute: false, solo: false }],
+      tracks: {
+        ambientWave: fade,
+        drums: [{ t: 0, v: 0.7, mute: false, solo: false }],
+      },
+    }, 1, ["ambientWave", "drums"]);
+    assert("mixdown sampler returns interpolated wave gain", Math.abs(sampled.gains.ambientWave - 0.45) < 0.001, JSON.stringify(sampled.gains));
+    assert("mixdown sampler interpolates master volume", Math.abs(sampled.master - 0.75) < 0.001, String(sampled.master));
+
+    const restoredEmpty = M.restoreMixdownState(null);
+    assert("missing mixdown restores an empty ride", restoredEmpty.recorded === false && restoredEmpty.playAutomated === false, JSON.stringify(restoredEmpty));
+
+    const engine = new MixerEngine();
+    assert("mixer builds four Ambient Wave channels", A.WAVE_TRACK_IDS.every((id) => engine.tracks.find((t) => t.id === id)), engine.tracks.map((t) => t.id).join(","));
+    assert("engine starts on Wave 1", engine.activeAmbientSlot === 0, String(engine.activeAmbientSlot));
+
+    engine.selectAmbientSlot(0);
+    engine.setAmbientVoice("ocean");
+    engine.ambient.curve = [{ t: 0, x: 0.15, y: 0.1 }, { t: 8, x: 0.85, y: 0.95 }];
+    engine.syncAmbientTrackLabels();
+    engine.selectAmbientSlot(1);
+    engine.setAmbientVoice("largeChoir");
+    engine.setAmbientRoot(52);
+    engine.setAmbientRange("fifth");
+    engine.setAmbientGlide("scale");
+    engine.setAmbientPulse(true);
+    engine.ambient.curve = [{ t: 0, x: 0.3, y: 0.4 }, { t: 8, x: 0.7, y: 0.6 }];
+    engine.syncAmbientTrackLabels();
+
+    assert("Wave 1 keeps Ocean Waves after switching slots", engine.ambientSlots[0].voice === "ocean" && engine.ambientSlots[0].curve.length === 2, JSON.stringify(engine.ambientSlots[0]));
+    assert("Wave 2 stores Large Choir independently", engine.ambient.voice === "largeChoir" && engine.ambient.rootMidi === 52 && engine.ambient.range === "fifth" && engine.ambient.glide === "scale" && engine.ambient.trancePulse && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
+    engine.selectAmbientSlot(0);
+    assert("switching back to Wave 1 reloads Ocean Waves", engine.ambient.voice === "ocean" && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
+    assert("Wave 1 channel label shows Ocean Waves", engine.tracks.find((t) => t.id === "ambientWave").name === "Wave 1 · Ocean Waves", engine.tracks.find((t) => t.id === "ambientWave").name);
+    assert("Wave 2 channel label shows Large Choir", engine.tracks.find((t) => t.id === "ambientWave2").name === "Wave 2 · Large Choir", engine.tracks.find((t) => t.id === "ambientWave2").name);
+
+    engine.ambientSlots[2] = A.restoreAmbientState({ voice: "wind", curve: [{ t: 0, x: 0.2, y: 0.2 }, { t: 8, x: 0.6, y: 0.8 }] });
+    engine.ambientSlots[3] = A.restoreAmbientState({ voice: "goa", trancePulse: true, curve: [{ t: 0, x: 0.4, y: 0.5 }, { t: 8, x: 0.9, y: 0.2 }] });
+    engine.syncAmbientTrackLabels();
+    engine.tracks.find((t) => t.id === "ambientWave").volume = 0.91;
+    engine.tracks.find((t) => t.id === "ambientWave2").volume = 0.44;
+    engine.mixdown = M.restoreMixdownState({
+      recorded: true,
+      playAutomated: true,
+      durationMode: 41,
+      durationSec: 4,
+      master: [{ t: 0, v: 0.8, mute: false, solo: false }, { t: 4, v: 0.8, mute: false, solo: false }],
+      tracks: {
+        ambientWave: [{ t: 0, v: 0, mute: false, solo: false }, { t: 4, v: 0.9, mute: false, solo: false }],
+        ambientWave2: [{ t: 0, v: 0, mute: false, solo: false }, { t: 1.5, v: 0, mute: false, solo: false }, { t: 4, v: 0.7, mute: false, solo: false }],
+      },
+    });
+    const snap = engine.snapshot();
+    assert("snapshot stores all four wave slots", snap.ambientWaves.length === 4 && snap.ambientWaves[0].voice === "ocean" && snap.ambientWaves[1].voice === "largeChoir" && snap.ambientWaves[2].voice === "wind" && snap.ambientWaves[3].voice === "goa", JSON.stringify(snap.ambientWaves.map((s) => s.voice)));
+    assert("snapshot keeps legacy ambientWave as slot 1", snap.ambientWave.voice === "ocean" && snap.ambientWave.curve.length === 2, JSON.stringify(snap.ambientWave));
+    assert("snapshot stores the Live Mixdown ride", snap.mixdown.recorded && snap.mixdown.tracks.ambientWave.length === 2, JSON.stringify(snap.mixdown.tracks.ambientWave));
+
+    engine.blankMix();
+    assert("Blank Mix clears every wave slot", engine.ambientSlots.every((slot) => slot.curve.length === 0), JSON.stringify(engine.ambientSlots.map((s) => s.curve.length)));
+    assert("Blank Mix clears Live Mixdown", engine.mixdown.recorded === false, JSON.stringify(engine.mixdown));
+
+    engine.restoreSnapshot({
+      presetId: "boomBap",
+      masterBpm: 120,
+      tracks: [
+        { id: "drums", volume: 0.9, mute: false, solo: false, bpm: 120, locked: true },
+        { id: "ambientWave", volume: 0.66, mute: false, solo: false, bpm: 120, locked: true },
+      ],
+      sequencer: { steps: 16, scale: "cMinor", voice: "rhodes", beat: {}, melody: [] },
+      ambientWave: { voice: "choir", trancePulse: true, curve: [{ t: 0, x: 0.2, y: 0.3 }, { t: 8, x: 0.5, y: 0.7 }] },
+    });
+    assert("older single-wave mixes load into Wave 1", engine.ambientSlots[0].voice === "choir" && engine.ambientSlots[0].curve.length === 2 && engine.ambientSlots[0].trancePulse, JSON.stringify(engine.ambientSlots[0]));
+    assert("older single-wave mixes leave Wave 2-4 empty", engine.ambientSlots[1].curve.length === 0 && engine.ambientSlots[2].curve.length === 0 && engine.ambientSlots[3].curve.length === 0, JSON.stringify(engine.ambientSlots.map((s) => s.voice)));
+    assert("older mixes still restore the original Ambient Wave fader", Math.abs(engine.tracks.find((t) => t.id === "ambientWave").volume - 0.66) < 0.001, String(engine.tracks.find((t) => t.id === "ambientWave").volume));
+    assert("older mixes do not invent a recorded Live Mixdown", engine.mixdown.recorded === false, JSON.stringify(engine.mixdown));
+
+    engine.restoreSnapshot(snap);
+    assert("loading a saved mix restores all four wave slots", engine.ambientSlots[0].voice === "ocean" && engine.ambientSlots[1].voice === "largeChoir" && engine.ambientSlots[2].voice === "wind" && engine.ambientSlots[3].voice === "goa", JSON.stringify(engine.ambientSlots.map((s) => s.voice)));
+    assert("loading a saved mix restores Live Mixdown automation", engine.mixdown.recorded && engine.mixdown.playAutomated && engine.mixdown.tracks.ambientWave2.length === 3, JSON.stringify(engine.mixdown));
+    engine.applyMixdownAt(2);
+    assert("Play Automated Mix interpolates Wave 1 halfway through a 0-90 fade", Math.abs(engine.tracks.find((t) => t.id === "ambientWave").volume - 0.45) < 0.02, String(engine.tracks.find((t) => t.id === "ambientWave").volume));
+
+    engine.clearMixdown();
+    assert("Clear Mixdown erases the recorded fader ride", engine.mixdown.recorded === false && engine.mixdown.playAutomated === false, JSON.stringify(engine.mixdown));
+
+    async function finish() {
+      engine.blankMix();
+      engine.selectAmbientSlot(0);
+      engine.setAmbientVoice("ocean");
+      engine.ambient.holdTone = false;
+      engine.ambient.curve = [{ t: 0, x: 0.2, y: 0.55 }, { t: 8, x: 0.8, y: 0.7 }];
+      engine.selectAmbientSlot(1);
+      engine.setAmbientVoice("largeChoir");
+      engine.ambient.curve = [{ t: 0, x: 0.35, y: 0.5 }, { t: 8, x: 0.65, y: 0.62 }];
+      engine.syncAmbientTrackLabels();
+      engine.tracks.forEach((track) => {
+        track.mute = A.isAmbientWaveTrackId(track.id) ? false : true;
+        track.solo = false;
+        if (A.isAmbientWaveTrackId(track.id)) track.volume = 0;
+      });
+      engine.masterVolume = 0.9;
+      engine.mixdown = M.restoreMixdownState({
+        recorded: true,
+        playAutomated: true,
+        durationMode: 0,
+        durationSec: 3,
+        master: [{ t: 0, v: 0.9, mute: false, solo: false }, { t: 3, v: 0.9, mute: false, solo: false }],
+        tracks: {
+          ambientWave: [{ t: 0, v: 0, mute: false, solo: false }, { t: 3, v: 0.9, mute: false, solo: false }],
+          ambientWave2: [{ t: 0, v: 0, mute: false, solo: false }, { t: 1.1, v: 0, mute: false, solo: false }, { t: 3, v: 0.82, mute: false, solo: false }],
+          ambientWave3: [{ t: 0, v: 0, mute: true, solo: false }],
+          ambientWave4: [{ t: 0, v: 0, mute: true, solo: false }],
+        },
+      });
+      const rendered = await engine.renderWav(3, { mixdown: true });
+      assert("Live Mixdown WAV export is non-silent", rendered.rms > 0.01 && rendered.peak > 0.05, JSON.stringify({ rms: rendered.rms, peak: rendered.peak }));
+      const windows = rendered.windowRms || [];
+      const head = windows[0] || 0;
+      const tail = windows[windows.length - 1] || 0;
+      assert("Live Mixdown WAV RMS rises as Wave 1 and Wave 2 faders fade up", tail > head * 1.25, JSON.stringify({ head, tail, windows }));
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async mixdown render", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>
