@@ -92,30 +92,32 @@
     <section class="seq-panel" aria-label="Step sequencer">
       <div class="panel-head">
         <h2>Step Sequencer</h2>
-        <p class="hint">Tap large steps to build a beat and a scale-locked melody. The playhead follows Master BPM.</p>
+        <p class="hint">Tap large steps to build a beat and stack scale-locked instrument tracks. The playhead follows Master BPM. Hold Connected Notes turns neighboring boxes on the same row into one long tone.</p>
       </div>
       <div class="seq-toolbar">
         <button type="button" class="btn toggle on" id="btnSteps16" aria-pressed="true">1 Bar · 16 Steps</button>
         <button type="button" class="btn toggle" id="btnSteps32" aria-pressed="false">2 Bars · 32 Steps</button>
         <button type="button" class="btn" id="btnClearBeat">Clear Beat</button>
-        <button type="button" class="btn" id="btnClearMelody">Clear Melody</button>
+        <button type="button" class="btn" id="btnClearMelody">Clear Instrument Tracks</button>
         <button type="button" class="btn" id="btnQuickFill">Quick Fill / Groove</button>
       </div>
       <div class="seq-toolbar">
         <label class="select-label" for="scaleSelect">Scale
           <select id="scaleSelect"></select>
         </label>
-        <label class="select-label" for="voiceSelect">Melody voice
+        <label class="select-label" for="voiceSelect">Track 2 voice
           <select id="voiceSelect"></select>
         </label>
         <label class="select-label" for="assignSelect">Assign rhythm to
           <select id="assignSelect"></select>
         </label>
       </div>
-      <h3 class="grid-title">Beat Grid</h3>
+      <h3 class="grid-title">Track 1 · Beat Grid</h3>
       <div class="seq-scroll" id="beatGrid"></div>
-      <h3 class="grid-title">Melody / Bass Grid</h3>
-      <div class="seq-scroll" id="melodyGrid"></div>
+      <h3 class="grid-title">Instrument Tracks</h3>
+      <div id="instrumentTracks"></div>
+      <div class="seq-scroll" id="melodyGrid" hidden></div>
+      <button type="button" class="btn add-track" id="btnAddInstrumentTrack">+ Add Track</button>
       <p class="hint" id="seqStatus"></p>
     </section>
 
@@ -132,7 +134,7 @@
       </div>
       <div class="seq-toolbar" id="dotDashTargetRow">
         <button type="button" class="btn toggle on" id="btnDotBeat" aria-pressed="true">Dot-Dash → Beat Grid</button>
-        <button type="button" class="btn toggle" id="btnDotMelody" aria-pressed="false">Dot-Dash → Melody / Bass</button>
+        <button type="button" class="btn toggle" id="btnDotMelody" aria-pressed="false">Dot-Dash → Active Instrument Track</button>
       </div>
       <div class="assign-row" id="assignRow"></div>
       <div class="seq-toolbar">
@@ -166,7 +168,7 @@
     <section class="live-panel" aria-label="Play live drum pads and keyboard">
       <div class="panel-head">
         <h2>Play Live: Drum Pads &amp; Keyboard</h2>
-        <p class="hint">Tap pads or keys for instant sound. Turn on Live Record to Grid while the mix is playing to write those taps onto the sequencer.</p>
+        <p class="hint">Tap pads or keys for instant sound. Turn on Live Record to Grid while the mix is playing to write keyboard notes onto the active instrument track.</p>
       </div>
       <div class="seq-toolbar">
         <button type="button" class="btn toggle" id="btnLiveRecord" aria-pressed="false">Live Record to Grid</button>
@@ -178,6 +180,33 @@
         <button type="button" class="btn pad" data-pad="tom">Tom</button>
       </div>
       <div class="voice-row" id="keysVoiceRow"></div>
+      <div class="synth-wheels" id="synthWheels" aria-label="Synth wheels">
+        <div class="wheel-block">
+          <span class="wheel-label">Distortion / Drive</span>
+          <div class="wheel" id="driveWheel" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Distortion drive" tabindex="0">
+            <div class="wheel-face" id="driveWheelFace"></div>
+          </div>
+          <strong id="driveWheelValue">0%</strong>
+          <button type="button" class="btn" id="btnResetDrive">Reset Drive</button>
+        </div>
+        <div class="wheel-block">
+          <span class="wheel-label">Pitch Bend</span>
+          <div class="wheel pitch" id="pitchWheel" role="slider" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0" aria-label="Pitch bend" tabindex="0">
+            <div class="wheel-face" id="pitchWheelFace"></div>
+          </div>
+          <strong id="pitchWheelValue">Center</strong>
+          <button type="button" class="btn" id="btnCenterPitch">Center Pitch</button>
+        </div>
+        <div class="wheel-block">
+          <span class="wheel-label">Wobble / Mod</span>
+          <div class="wheel" id="modWheel" role="slider" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="Mod wobble" tabindex="0">
+            <div class="wheel-face" id="modWheelFace"></div>
+          </div>
+          <strong id="modWheelValue">0%</strong>
+          <button type="button" class="btn" id="btnResetMod">Reset Mod</button>
+        </div>
+      </div>
+      <p class="hint" id="wheelHint">Drag a wheel up or down with your thumb or mouse. Distortion applies to the active instrument track and live keyboard notes.</p>
       <div class="seq-toolbar">
         <button type="button" class="btn" id="btnOctaveDown">Octave Down</button>
         <strong id="octaveReadout">Octave 0</strong>
@@ -201,7 +230,7 @@
       </div>
       <div class="utility-card">
         <h2>Save / Load Custom Mix</h2>
-        <p class="hint">Store faders, mutes, solos, BPM, and every sequencer instrument layer by name on this device.</p>
+        <p class="hint">Store faders, mutes, solos, BPM, stacked instrument tracks, voices, and Hold Connected Notes by name on this device.</p>
         <div class="save-row">
           <label class="sr-only" for="mixName">Mix name</label>
           <input type="text" id="mixName" maxlength="40" placeholder="Name this mix" />
@@ -217,7 +246,7 @@
       </div>
       <div class="utility-card">
         <h2>Export Mix to WAV</h2>
-        <p class="hint">Renders your current faders, mutes, solos, BPM, and sequenced instruments into a clean, normalized WAV file.</p>
+        <p class="hint">Renders your current faders, mutes, solos, BPM, stacked instrument tracks, and tied sustained notes into a clean, normalized WAV file.</p>
         <div class="export-row">
           <button type="button" class="btn duration on" data-duration="41" id="dur41">41s Reels / Shorts</button>
           <button type="button" class="btn duration" data-duration="70" id="dur70">70s Extended Cut</button>

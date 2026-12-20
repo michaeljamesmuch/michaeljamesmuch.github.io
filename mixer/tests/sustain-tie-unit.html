@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Sustain / tie unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/patterns.js"></script>
+  <script src="../js/engine.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    const notes = Array(32).fill(null);
+    for (let i = 0; i < 8; i++) notes[i] = { midi: 60, vel: 0.82, dur: 1 };
+    notes[10] = { midi: 64, vel: 0.8, dur: 1 };
+
+    const tied = StudioPatterns.tiedNoteRuns(notes, 16, true);
+    assert("organ sustain merges 8 adjacent C notes into one run", tied.length === 2 && tied[0].start === 0 && tied[0].length === 8 && tied[0].midi === 60, JSON.stringify(tied));
+    assert("separate later note stays its own run", tied[1] && tied[1].start === 10 && tied[1].length === 1, JSON.stringify(tied[1]));
+
+    const retrigger = StudioPatterns.tiedNoteRuns(notes, 16, false);
+    assert("sustain off retriggers every lit step", retrigger.length === 9, JSON.stringify(retrigger.map((r) => r.start)));
+
+    const engine = new MixerEngine();
+    engine.setInstrumentVoice("melody", "organ");
+    engine.setInstrumentSustain("melody", true);
+    for (let i = 0; i < 8; i++) engine.setMelodyCell(i, 60, "melody");
+    const runs = engine.instrumentTrackRuns("melody");
+    assert("engine organ track reports one 8-step sustained run", runs.length === 1 && runs[0].length === 8, JSON.stringify(runs));
+
+    let triggers = 0;
+    let lastSpan = 0;
+    engine.playMelodyNote = function (ctx, dest, time, cell, stepDur, voice, span) {
+      triggers += 1;
+      lastSpan = span;
+    };
+    const fakeDest = {};
+    for (let step = 0; step < 16; step++) {
+      engine.playInstrumentTrackStep({}, fakeDest, { id: "seqMelody" }, step, 0, 0.125);
+    }
+    assert("playback triggers the tied organ span once, not eight times", triggers === 1, "triggers=" + triggers);
+    assert("tied organ span covers all 8 connected steps", lastSpan === 8, "span=" + lastSpan);
+
+    const curve = StudioAudio.makeDistortionCurve(0.7);
+    assert("distortion curve is a WaveShaper table", curve && curve.length === 2048, String(curve && curve.length));
+    assert("high drive is nonlinear", Math.abs(curve[1800] - ((1800 * 2) / 2047 - 1)) > 0.02, String(curve[1800]));
+    assert("makeup gain drops as drive rises", StudioAudio.distortionMakeup(0.9) < StudioAudio.distortionMakeup(0.1), "");
+
+    const failed = results.filter((r) => !r.ok);
+    document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+    document.title = failed.length ? "FAIL" : "PASS";
+  </script>
+</body>
+</html>
