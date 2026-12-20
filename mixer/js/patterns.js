@@ -305,16 +305,26 @@
   };
   const SEQ_SCALE_ORDER = ["cMinor", "cMajor", "dDorian"];
   const SEQ_VOICES = [
-    { id: "piano", name: "Piano" },
-    { id: "organ", name: "Organ" },
-    { id: "synth", name: "Synth" },
-    { id: "harpsichord", name: "Harpsichord" },
-    { id: "rhodes", name: "Rhodes & Keys" },
-    { id: "bass", name: "Bass" },
-    { id: "brass", name: "Horns & Brass" },
-    { id: "pads", name: "Pads & Strings" },
+    { id: "piano", name: "Piano", sustainDefault: false },
+    { id: "organ", name: "Organ", sustainDefault: true },
+    { id: "synth", name: "Synth", sustainDefault: true },
+    { id: "harpsichord", name: "Harpsichord", sustainDefault: false },
+    { id: "rhodes", name: "Rhodes & Keys", sustainDefault: false },
+    { id: "bass", name: "Bass", sustainDefault: false },
+    { id: "brass", name: "Horns & Brass", sustainDefault: true },
+    { id: "pads", name: "Pads & Strings", sustainDefault: true },
+    { id: "marimba", name: "Marimba", sustainDefault: false },
+    { id: "sax", name: "Saxophone (Solo)", sustainDefault: true },
+    { id: "trumpet", name: "Trumpet (Solo)", sustainDefault: true },
+    { id: "vibraphone", name: "Vibraphone", sustainDefault: false },
+    { id: "guitar", name: "Plucked Guitar", sustainDefault: false },
   ];
-  const KEYS_VOICES = ["piano", "organ", "synth", "harpsichord", "rhodes"];
+  const SEQ_VOICE_IDS = SEQ_VOICES.map((v) => v.id);
+  const KEYS_VOICES = SEQ_VOICE_IDS.slice();
+  const SUSTAIN_VOICES = SEQ_VOICES.filter((v) => v.sustainDefault).map((v) => v.id);
+  const MAX_INSTRUMENT_TRACKS = 6;
+  const INSTRUMENT_TRACK_COLORS = ["#7ad0b0", "#e0a23a", "#6aa7e0", "#d46a8a", "#c9844a", "#d4af37"];
+  const NEW_TRACK_VOICES = ["marimba", "sax", "harpsichord", "trumpet", "vibraphone", "guitar"];
   const SEQ_TRACKS = [
     { id: "seqBeat", name: "Seq Drums", role: "Your sequenced drum pattern", color: "#e0a23a", sequencer: true },
     { id: "seqBass", name: "Seq Bass", role: "Rhythm-locked bassline", color: "#c9844a", sequencer: true },
@@ -322,7 +332,7 @@
     { id: "seqHorns", name: "Seq Horns", role: "Rhythm-locked brass stabs", color: "#e0c36a", sequencer: true },
     { id: "seqPads", name: "Seq Pads", role: "Rhythm-locked pad swells", color: "#6aa7e0", sequencer: true },
     { id: "seqPerc", name: "Seq Perc", role: "Rhythm-locked shaker, rim, and conga", color: "#d46a8a", sequencer: true },
-    { id: "seqMelody", name: "Seq Melody", role: "Scale-locked melody grid", color: "#7ad0b0", sequencer: true },
+    { id: "seqMelody", name: "Track 2 · Melody", role: "Scale-locked instrument grid", color: "#7ad0b0", sequencer: true, instrumentTrack: true },
   ];
   const ASSIGN_TARGETS = [
     { id: "drums", trackId: "seqBeat", name: "Drums (Beat Grid)" },
@@ -341,20 +351,140 @@
     return Array(SEQ_MAX_STEPS).fill(null);
   }
 
+  function voiceMeta(id) {
+    return SEQ_VOICES.find((v) => v.id === id) || SEQ_VOICES.find((v) => v.id === "rhodes");
+  }
+
+  function voiceName(id) {
+    return voiceMeta(id).name;
+  }
+
+  function defaultSustainForVoice(voice) {
+    return SUSTAIN_VOICES.indexOf(voice) >= 0;
+  }
+
+  function mixerIdForInstrument(track) {
+    if (!track || track.id === "melody" || track.number === 2) return "seqMelody";
+    return "seqInst" + track.number;
+  }
+
+  function instrumentTrackTitle(track) {
+    return "Track " + track.number + " · " + voiceName(track.voice);
+  }
+
+  function makeInstrumentTrack(number, voice, notes, sustain, drive) {
+    const n = Math.max(2, Number(number) || 2);
+    const v = SEQ_VOICE_IDS.indexOf(voice) >= 0 ? voice : (n === 2 ? "rhodes" : NEW_TRACK_VOICES[(n - 3) % NEW_TRACK_VOICES.length]);
+    const drivePct = Math.max(0, Math.min(100, drive == null ? 0 : Number(drive) || 0));
+    return {
+      id: n === 2 ? "melody" : "inst" + n,
+      number: n,
+      voice: v,
+      sustain: sustain == null ? defaultSustainForVoice(v) : !!sustain,
+      drive: drivePct,
+      notes: notes ? notes : emptyPart(),
+    };
+  }
+
+  function clonePartCells(part) {
+    const next = emptyPart();
+    const src = Array.isArray(part) ? part : [];
+    for (let i = 0; i < SEQ_MAX_STEPS; i++) next[i] = src[i] ? Object.assign({}, src[i]) : null;
+    return next;
+  }
+
+  function cloneInstrumentTrack(track) {
+    return makeInstrumentTrack(track.number, track.voice, clonePartCells(track.notes), track.sustain, track.drive);
+  }
+
+  function defaultInstrumentTracks(voice, melody) {
+    return [makeInstrumentTrack(2, voice || "rhodes", clonePartCells(melody), defaultSustainForVoice(voice || "rhodes"))];
+  }
+
+  function cellMidi(cell) {
+    return cell && cell.midi ? cell.midi : null;
+  }
+
+  function tiedRunLength(notes, start, steps) {
+    const midi = cellMidi(notes[start]);
+    if (!midi) return 0;
+    let len = 1;
+    while (len < steps) {
+      const next = notes[(start + len) % steps];
+      if (cellMidi(next) !== midi) break;
+      len += 1;
+    }
+    return len;
+  }
+
+  function isTiedRunStart(notes, step, steps) {
+    const midi = cellMidi(notes[step]);
+    if (!midi) return false;
+    const prev = notes[(step - 1 + steps) % steps];
+    return cellMidi(prev) !== midi;
+  }
+
+  function tiedNoteRuns(notes, steps, sustain) {
+    const n = steps === 32 ? 32 : 16;
+    const src = Array.isArray(notes) ? notes : [];
+    const runs = [];
+    if (!sustain) {
+      for (let s = 0; s < n; s++) {
+        if (cellMidi(src[s])) runs.push({ start: s, length: 1, midi: src[s].midi, cell: src[s] });
+      }
+      return runs;
+    }
+    let allSame = true;
+    const firstMidi = cellMidi(src[0]);
+    if (firstMidi) {
+      for (let s = 1; s < n; s++) {
+        if (cellMidi(src[s]) !== firstMidi) {
+          allSame = false;
+          break;
+        }
+      }
+      if (allSame) {
+        runs.push({ start: 0, length: n, midi: firstMidi, cell: src[0] });
+        return runs;
+      }
+    }
+    for (let s = 0; s < n; s++) {
+      if (!isTiedRunStart(src, s, n)) continue;
+      runs.push({ start: s, length: tiedRunLength(src, s, n), midi: src[s].midi, cell: src[s] });
+    }
+    return runs;
+  }
+
+  function tieRoleAt(notes, step, steps, sustain) {
+    if (!sustain) return cellMidi(notes[step]) ? "single" : "";
+    const n = steps === 32 ? 32 : 16;
+    const midi = cellMidi(notes[step]);
+    if (!midi) return "";
+    const prevSame = cellMidi(notes[(step - 1 + n) % n]) === midi;
+    const nextSame = cellMidi(notes[(step + 1) % n]) === midi;
+    if (prevSame && nextSame) return "mid";
+    if (!prevSame && nextSame) return "start";
+    if (prevSame && !nextSame) return "end";
+    return "single";
+  }
+
   function emptySequencer() {
+    const melody = emptyPart();
     return {
       steps: 16,
       scale: "cMinor",
       voice: "rhodes",
       keysVoice: "rhodes",
       liveVoice: "rhodes",
+      activeTrackId: "melody",
       beat: {
         kick: emptySeqRow(),
         snare: emptySeqRow(),
         hat: emptySeqRow(),
         tom: emptySeqRow(),
       },
-      melody: emptyPart(),
+      melody,
+      melodyTracks: defaultInstrumentTracks("rhodes", melody),
       parts: {
         bass: emptyPart(),
         keys: emptyPart(),
@@ -375,9 +505,28 @@
     SEQ_SCALES,
     SEQ_SCALE_ORDER,
     SEQ_VOICES,
+    SEQ_VOICE_IDS,
     KEYS_VOICES,
+    SUSTAIN_VOICES,
+    MAX_INSTRUMENT_TRACKS,
+    INSTRUMENT_TRACK_COLORS,
+    NEW_TRACK_VOICES,
     SEQ_TRACKS,
     ASSIGN_TARGETS,
     emptySequencer,
+    emptyPart,
+    voiceMeta,
+    voiceName,
+    defaultSustainForVoice,
+    mixerIdForInstrument,
+    instrumentTrackTitle,
+    makeInstrumentTrack,
+    cloneInstrumentTrack,
+    clonePartCells,
+    defaultInstrumentTracks,
+    tiedNoteRuns,
+    tieRoleAt,
+    isTiedRunStart,
+    tiedRunLength,
   };
 })(window);

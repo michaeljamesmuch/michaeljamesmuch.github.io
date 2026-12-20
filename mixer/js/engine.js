@@ -1,9 +1,70 @@
 /* Web Audio engine: original synthesis, per-track mix, offline WAV render. */
 (function (global) {
-  const { STEPS, TRACKS, PRESETS, SEQ_TRACKS, SEQ_SCALES, KEYS_VOICES, emptySequencer } = global.StudioPatterns;
+  const {
+    STEPS,
+    TRACKS,
+    PRESETS,
+    SEQ_TRACKS,
+    SEQ_SCALES,
+    SEQ_VOICE_IDS,
+    SUSTAIN_VOICES,
+    MAX_INSTRUMENT_TRACKS,
+    INSTRUMENT_TRACK_COLORS,
+    emptySequencer,
+    emptyPart,
+    defaultSustainForVoice,
+    mixerIdForInstrument,
+    instrumentTrackTitle,
+    makeInstrumentTrack,
+    cloneInstrumentTrack,
+    clonePartCells,
+    defaultInstrumentTracks,
+    tiedNoteRuns,
+    voiceName,
+  } = global.StudioPatterns;
 
   function midiToFreq(m) {
     return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  let captureTrackId = null;
+  const capturedOscs = [];
+
+  function makeOsc(ctx) {
+    const osc = ctx.createOscillator();
+    if (captureTrackId) {
+      capturedOscs.push({ osc, trackId: captureTrackId, born: ctx.currentTime, baseDetune: 0 });
+      osc.addEventListener("ended", () => {
+        const idx = capturedOscs.findIndex((item) => item.osc === osc);
+        if (idx >= 0) capturedOscs.splice(idx, 1);
+      });
+    }
+    return osc;
+  }
+
+  function makeDistortionCurve(amount) {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    const drive = Math.max(0, Math.min(1, amount));
+    if (drive < 0.001) {
+      for (let i = 0; i < n; i++) curve[i] = (i * 2) / (n - 1) - 1;
+      return curve;
+    }
+    const soft = 1.2 + drive * 3.4;
+    const hard = drive * drive * 18;
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / (n - 1) - 1;
+      const tube = Math.tanh(x * soft);
+      const fuzz = Math.sign(x) * (1 - Math.exp(-Math.abs(x) * (4 + hard)));
+      const mix = drive < 0.55 ? tube : tube * (1 - (drive - 0.55) / 0.45) + fuzz * ((drive - 0.55) / 0.45);
+      curve[i] = Math.max(-1, Math.min(1, mix));
+    }
+    return curve;
+  }
+
+  function distortionMakeup(amount) {
+    const drive = Math.max(0, Math.min(1, amount));
+    return 1 / (1 + drive * 1.35 + drive * drive * 0.85);
   }
 
   function dbFromGain(g) {
@@ -44,7 +105,7 @@
   }
 
   function playKick(ctx, dest, time, vel) {
-    const osc = ctx.createOscillator();
+    const osc = makeOsc(ctx);
     osc.type = "sine";
     osc.frequency.setValueAtTime(152, time);
     osc.frequency.exponentialRampToValueAtTime(46, time + 0.09);
@@ -53,7 +114,7 @@
     osc.start(time);
     osc.stop(time + 0.32);
 
-    const click = ctx.createOscillator();
+    const click = makeOsc(ctx);
     click.type = "triangle";
     click.frequency.setValueAtTime(1700, time);
     click.frequency.exponentialRampToValueAtTime(180, time + 0.025);
@@ -79,7 +140,7 @@
 
   function playSnare(ctx, dest, noise, time, vel) {
     playNoiseHit(ctx, dest, noise, time, vel, { type: "bandpass", freq: 1850, q: 0.7, peak: 0.5, decay: 0.15 });
-    const osc = ctx.createOscillator();
+    const osc = makeOsc(ctx);
     osc.type = "triangle";
     osc.frequency.setValueAtTime(196, time);
     osc.frequency.exponentialRampToValueAtTime(138, time + 0.08);
@@ -115,7 +176,7 @@
     const attack = bright ? 0.14 : 0.2;
     notes.forEach((midi, idx) => {
       [-9, 0, 8].forEach((detune) => {
-        const osc = ctx.createOscillator();
+        const osc = makeOsc(ctx);
         osc.type = idx % 2 ? "triangle" : "sawtooth";
         osc.frequency.value = midiToFreq(midi);
         osc.detune.value = detune;
@@ -141,10 +202,10 @@
 
   function playHorn(ctx, dest, time, midi, duration, vel, stab) {
     const freq = midiToFreq(midi);
-    const osc = ctx.createOscillator();
+    const osc = makeOsc(ctx);
     osc.type = "sawtooth";
     osc.frequency.value = freq;
-    const osc2 = ctx.createOscillator();
+    const osc2 = makeOsc(ctx);
     osc2.type = "square";
     osc2.frequency.value = freq;
     osc2.detune.value = 7;
@@ -176,8 +237,8 @@
 
   function playRhodes(ctx, dest, time, midi, duration, vel) {
     const freq = midiToFreq(midi);
-    const car = ctx.createOscillator();
-    const mod = ctx.createOscillator();
+    const car = makeOsc(ctx);
+    const mod = makeOsc(ctx);
     const modGain = ctx.createGain();
     car.type = "sine";
     mod.type = "sine";
@@ -202,7 +263,7 @@
 
   function playPiano(ctx, dest, time, midi, duration, vel) {
     const freq = midiToFreq(midi);
-    const hammer = ctx.createOscillator();
+    const hammer = makeOsc(ctx);
     hammer.type = "triangle";
     hammer.frequency.setValueAtTime(freq * 6.2, time);
     hammer.frequency.exponentialRampToValueAtTime(freq * 2.1, time + 0.03);
@@ -211,7 +272,7 @@
     hammer.start(time);
     hammer.stop(time + 0.05);
     [1, 2, 3, 4.02, 5.04].forEach((harm, i) => {
-      const osc = ctx.createOscillator();
+      const osc = makeOsc(ctx);
       osc.type = i === 0 ? "triangle" : "sine";
       osc.frequency.value = freq * harm;
       const peak = (0.28 * vel) / (i + 1.15);
@@ -239,7 +300,7 @@
       [8, 0.05],
     ];
     drawbars.forEach(([harm, amp]) => {
-      const osc = ctx.createOscillator();
+      const osc = makeOsc(ctx);
       osc.type = "sine";
       osc.frequency.value = freq * harm;
       const g = ctx.createGain();
@@ -271,7 +332,7 @@
     filter.connect(g);
     g.connect(dest);
     [-11, 0, 9].forEach((detune) => {
-      const osc = ctx.createOscillator();
+      const osc = makeOsc(ctx);
       osc.type = "sawtooth";
       osc.frequency.value = freq;
       osc.detune.value = detune;
@@ -300,7 +361,7 @@
     bright.connect(g);
     g.connect(dest);
     [["square", 1, 0.55], ["sawtooth", 2, 0.28], ["square", 3, 0.12]].forEach(([type, harm, amp]) => {
-      const osc = ctx.createOscillator();
+      const osc = makeOsc(ctx);
       osc.type = type;
       osc.frequency.value = freq * harm;
       const og = ctx.createGain();
@@ -312,6 +373,201 @@
     });
   }
 
+  function playMarimba(ctx, dest, time, midi, duration, vel) {
+    const freq = midiToFreq(midi);
+    const knock = makeOsc(ctx);
+    knock.type = "triangle";
+    knock.frequency.setValueAtTime(freq * 8.4, time);
+    knock.frequency.exponentialRampToValueAtTime(freq * 3.1, time + 0.028);
+    const kg = envGain(ctx, dest, time, 0.11 * vel, 0.001, 0, 0.03);
+    knock.connect(kg);
+    knock.start(time);
+    knock.stop(time + 0.04);
+    [[1, 0.34, 1], [3.98, 0.12, 0.55], [9.05, 0.045, 0.28]].forEach(([harm, amp, decayScale]) => {
+      const osc = makeOsc(ctx);
+      osc.type = "sine";
+      osc.frequency.value = freq * harm;
+      const peak = amp * vel;
+      const g = ctx.createGain();
+      const hold = Math.max(0.12, Math.min(duration, 0.22 + decayScale * 0.35));
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), time + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, time + hold);
+      osc.connect(g);
+      g.connect(dest);
+      osc.start(time);
+      osc.stop(time + hold + 0.03);
+    });
+  }
+
+  function playVibraphone(ctx, dest, time, midi, duration, vel) {
+    const freq = midiToFreq(midi);
+    const trem = makeOsc(ctx);
+    trem.type = "sine";
+    trem.frequency.value = 5.4;
+    const tremGain = ctx.createGain();
+    tremGain.gain.value = 0.22;
+    const master = ctx.createGain();
+    master.gain.value = 1;
+    trem.connect(tremGain);
+    tremGain.connect(master.gain);
+    master.connect(dest);
+    [[1, 0.3], [4.02, 0.11], [10.1, 0.035]].forEach(([harm, amp]) => {
+      const osc = makeOsc(ctx);
+      osc.type = "sine";
+      osc.frequency.value = freq * harm;
+      const peak = amp * vel;
+      const g = ctx.createGain();
+      const hold = Math.max(0.35, duration);
+      g.gain.setValueAtTime(0.0001, time);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), time + 0.006);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak * 0.35), time + Math.min(0.45, hold * 0.4));
+      g.gain.exponentialRampToValueAtTime(0.0001, time + hold);
+      osc.connect(g);
+      g.connect(master);
+      osc.start(time);
+      osc.stop(time + hold + 0.04);
+    });
+    trem.start(time);
+    trem.stop(time + Math.max(0.35, duration) + 0.05);
+  }
+
+  function playSax(ctx, dest, time, midi, duration, vel) {
+    const freq = midiToFreq(midi);
+    const osc = makeOsc(ctx);
+    osc.type = "sawtooth";
+    osc.frequency.value = freq;
+    const osc2 = makeOsc(ctx);
+    osc2.type = "square";
+    osc2.frequency.value = freq;
+    osc2.detune.value = -6;
+    const sq = ctx.createGain();
+    sq.gain.value = 0.12;
+    const vibrato = makeOsc(ctx);
+    vibrato.type = "sine";
+    vibrato.frequency.value = 5.1;
+    const vibGain = ctx.createGain();
+    vibGain.gain.setValueAtTime(0.0001, time);
+    vibGain.gain.linearRampToValueAtTime(freq * 0.012, time + Math.min(0.28, duration * 0.4));
+    vibrato.connect(vibGain);
+    vibGain.connect(osc.frequency);
+    vibGain.connect(osc2.frequency);
+    const formant = ctx.createBiquadFilter();
+    formant.type = "bandpass";
+    formant.frequency.value = midi < 60 ? 720 : 980;
+    formant.Q.value = 1.35;
+    const body = ctx.createBiquadFilter();
+    body.type = "lowpass";
+    body.frequency.setValueAtTime(900, time);
+    body.frequency.linearRampToValueAtTime(2100, time + 0.08);
+    body.frequency.linearRampToValueAtTime(1400, time + duration);
+    body.Q.value = 0.7;
+    const breath = makeOsc(ctx);
+    breath.type = "triangle";
+    breath.frequency.value = freq * 2.02;
+    const bg = envGain(ctx, dest, time, 0.035 * vel, 0.02, 0.02, Math.min(0.12, duration * 0.3));
+    breath.connect(bg);
+    breath.start(time);
+    breath.stop(time + 0.16);
+    const peak = 0.22 * vel;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), time + 0.055);
+    g.gain.setValueAtTime(Math.max(0.0002, peak * 0.86), time + Math.max(0.1, duration - 0.08));
+    g.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+    osc.connect(formant);
+    osc2.connect(sq);
+    sq.connect(formant);
+    formant.connect(body);
+    body.connect(g);
+    g.connect(dest);
+    osc.start(time);
+    osc2.start(time);
+    vibrato.start(time);
+    osc.stop(time + duration + 0.04);
+    osc2.stop(time + duration + 0.04);
+    vibrato.stop(time + duration + 0.04);
+  }
+
+  function playTrumpet(ctx, dest, time, midi, duration, vel) {
+    const freq = midiToFreq(midi);
+    const osc = makeOsc(ctx);
+    osc.type = "sawtooth";
+    osc.frequency.value = freq;
+    const osc2 = makeOsc(ctx);
+    osc2.type = "square";
+    osc2.frequency.value = freq;
+    osc2.detune.value = 4;
+    const sq = ctx.createGain();
+    sq.gain.value = 0.18;
+    const vibrato = makeOsc(ctx);
+    vibrato.frequency.value = 5.6;
+    const vibGain = ctx.createGain();
+    vibGain.gain.setValueAtTime(0.0001, time);
+    vibGain.gain.linearRampToValueAtTime(freq * 0.008, time + Math.min(0.18, duration * 0.35));
+    vibrato.connect(vibGain);
+    vibGain.connect(osc.frequency);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.value = 1.4;
+    filter.frequency.setValueAtTime(520, time);
+    filter.frequency.linearRampToValueAtTime(3200, time + 0.035);
+    filter.frequency.linearRampToValueAtTime(1800, time + duration);
+    const peak = 0.24 * vel;
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(Math.max(0.0002, peak), time + 0.022);
+    g.gain.setValueAtTime(Math.max(0.0002, peak * 0.8), time + Math.max(0.06, duration - 0.07));
+    g.gain.exponentialRampToValueAtTime(0.0001, time + duration);
+    osc.connect(filter);
+    osc2.connect(sq);
+    sq.connect(filter);
+    filter.connect(g);
+    g.connect(dest);
+    osc.start(time);
+    osc2.start(time);
+    vibrato.start(time);
+    osc.stop(time + duration + 0.04);
+    osc2.stop(time + duration + 0.04);
+    vibrato.stop(time + duration + 0.04);
+  }
+
+  function playGuitar(ctx, dest, time, midi, duration, vel) {
+    const freq = midiToFreq(midi);
+    const pluck = makeOsc(ctx);
+    pluck.type = "sawtooth";
+    pluck.frequency.setValueAtTime(freq * 2.4, time);
+    pluck.frequency.exponentialRampToValueAtTime(freq, time + 0.02);
+    const pg = envGain(ctx, dest, time, 0.08 * vel, 0.001, 0, 0.04);
+    pluck.connect(pg);
+    pluck.start(time);
+    pluck.stop(time + 0.05);
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.Q.value = 0.9;
+    filter.frequency.setValueAtTime(4200, time);
+    filter.frequency.exponentialRampToValueAtTime(780, time + Math.min(0.35, duration));
+    const g = ctx.createGain();
+    const hold = Math.max(0.16, duration);
+    g.gain.setValueAtTime(0.0001, time);
+    g.gain.exponentialRampToValueAtTime(0.22 * vel, time + 0.004);
+    g.gain.exponentialRampToValueAtTime(0.05 * vel, time + Math.min(0.18, hold * 0.4));
+    g.gain.exponentialRampToValueAtTime(0.0001, time + hold);
+    filter.connect(g);
+    g.connect(dest);
+    [["triangle", 1, 0.7], ["sawtooth", 2, 0.22], ["sine", 3, 0.08]].forEach(([type, harm, amp]) => {
+      const osc = makeOsc(ctx);
+      osc.type = type;
+      osc.frequency.value = freq * harm;
+      const og = ctx.createGain();
+      og.gain.value = amp;
+      osc.connect(og);
+      og.connect(filter);
+      osc.start(time);
+      osc.stop(time + hold + 0.03);
+    });
+  }
+
   function playKeyedVoice(ctx, dest, time, midi, duration, vel, voice) {
     if (voice === "piano") playPiano(ctx, dest, time, midi, duration, vel);
     else if (voice === "organ") playOrgan(ctx, dest, time, midi, duration, vel);
@@ -320,15 +576,20 @@
     else if (voice === "bass") playBass(ctx, dest, time, midi - 12, duration, vel);
     else if (voice === "brass") playHorn(ctx, dest, time, midi, duration, vel, true);
     else if (voice === "pads") playPadChord(ctx, dest, time, [midi, midi + 7], duration, vel, false);
+    else if (voice === "marimba") playMarimba(ctx, dest, time, midi, duration, vel);
+    else if (voice === "sax") playSax(ctx, dest, time, midi, duration, vel);
+    else if (voice === "trumpet") playTrumpet(ctx, dest, time, midi, duration, vel);
+    else if (voice === "vibraphone") playVibraphone(ctx, dest, time, midi, duration, vel);
+    else if (voice === "guitar") playGuitar(ctx, dest, time, midi, duration, vel);
     else playRhodes(ctx, dest, time, midi, duration, vel);
   }
 
   function playBass(ctx, dest, time, midi, duration, vel) {
     const freq = midiToFreq(midi);
-    const osc = ctx.createOscillator();
+    const osc = makeOsc(ctx);
     osc.type = "triangle";
     osc.frequency.value = freq;
-    const sub = ctx.createOscillator();
+    const sub = makeOsc(ctx);
     sub.type = "sine";
     sub.frequency.value = freq * 0.5;
     const subG = ctx.createGain();
@@ -350,7 +611,7 @@
   }
 
   function playConga(ctx, dest, time, vel, high) {
-    const osc = ctx.createOscillator();
+    const osc = makeOsc(ctx);
     osc.type = "sine";
     const startF = high ? 320 : 210;
     osc.frequency.setValueAtTime(startF, time);
@@ -362,7 +623,7 @@
   }
 
   function playTom(ctx, dest, time, midi, vel) {
-    const osc = ctx.createOscillator();
+    const osc = makeOsc(ctx);
     osc.type = "sine";
     const f = midiToFreq(midi);
     osc.frequency.setValueAtTime(f * 1.4, time);
@@ -409,6 +670,7 @@
       fileName: "",
       buffer: null,
       sequencer: !!meta.sequencer,
+      instrumentTrack: !!meta.instrumentTrack,
     };
   }
 
@@ -444,8 +706,11 @@
         this.tracks.push(t);
       });
       this.sequencer = emptySequencer();
+      this.syncInstrumentMixerTracks();
       this.blankActive = false;
       this.heldVoices = {};
+      this.pitchBend = 0;
+      this.modAmount = 0;
       this.graph = null;
       this.timer = null;
       this.raf = null;
@@ -479,12 +744,14 @@
 
     cloneSequencer() {
       const src = this.sequencer;
+      this.syncMelodyFromTrack2();
       return {
         steps: src.steps,
         scale: src.scale,
         voice: src.voice,
         keysVoice: src.keysVoice || "rhodes",
         liveVoice: src.liveVoice || "rhodes",
+        activeTrackId: src.activeTrackId || "melody",
         beat: {
           kick: src.beat.kick.slice(),
           snare: src.beat.snare.slice(),
@@ -492,6 +759,7 @@
           tom: src.beat.tom.slice(),
         },
         melody: this.clonePart(src.melody),
+        melodyTracks: (src.melodyTracks || []).map((track) => cloneInstrumentTrack(track)),
         parts: {
           bass: this.clonePart(src.parts && src.parts.bass),
           keys: this.clonePart(src.parts && src.parts.keys),
@@ -506,13 +774,14 @@
       const next = emptySequencer();
       if (!saved) {
         this.sequencer = next;
+        this.syncInstrumentMixerTracks();
         return;
       }
       next.steps = saved.steps === 32 ? 32 : 16;
       next.scale = SEQ_SCALES[saved.scale] ? saved.scale : "cMinor";
-      const allowed = ["piano", "organ", "synth", "harpsichord", "rhodes", "bass", "brass", "pads"];
+      const allowed = SEQ_VOICE_IDS;
       next.voice = allowed.indexOf(saved.voice) >= 0 ? saved.voice : "rhodes";
-      next.keysVoice = KEYS_VOICES.indexOf(saved.keysVoice) >= 0 ? saved.keysVoice : "rhodes";
+      next.keysVoice = allowed.indexOf(saved.keysVoice) >= 0 ? saved.keysVoice : "rhodes";
       next.liveVoice = allowed.indexOf(saved.liveVoice) >= 0 ? saved.liveVoice : "rhodes";
       ["kick", "snare", "hat", "tom"].forEach((row) => {
         const src = saved.beat && saved.beat[row] ? saved.beat[row] : [];
@@ -527,7 +796,219 @@
         const src = saved.parts && Array.isArray(saved.parts[name]) ? saved.parts[name] : [];
         for (let i = 0; i < 32; i++) next.parts[name][i] = src[i] ? Object.assign({}, src[i]) : null;
       });
+      if (Array.isArray(saved.melodyTracks) && saved.melodyTracks.length) {
+        next.melodyTracks = saved.melodyTracks.slice(0, MAX_INSTRUMENT_TRACKS).map((track, idx) => {
+          const number = idx === 0 ? 2 : (track.number || idx + 2);
+          const voice = allowed.indexOf(track.voice) >= 0 ? track.voice : (number === 2 ? next.voice : "marimba");
+          const notes = clonePartCells(track.notes);
+          for (let i = 0; i < 32; i++) {
+            const cell = notes[i];
+            notes[i] = cell && cell.midi ? Object.assign({ vel: 0.8, dur: 1 }, cell) : null;
+          }
+          const sustain = track.sustain == null ? defaultSustainForVoice(voice) : !!track.sustain;
+          return makeInstrumentTrack(number, voice, notes, sustain, track.drive);
+        });
+        if (!next.melodyTracks.length) next.melodyTracks = defaultInstrumentTracks(next.voice, next.melody);
+        next.melodyTracks[0].id = "melody";
+        next.melodyTracks[0].number = 2;
+        next.melody = clonePartCells(next.melodyTracks[0].notes);
+        next.voice = next.melodyTracks[0].voice;
+      } else {
+        next.melodyTracks = defaultInstrumentTracks(next.voice, next.melody);
+        if (saved.sustain != null) next.melodyTracks[0].sustain = !!saved.sustain;
+      }
+      const active = saved.activeTrackId;
+      next.activeTrackId = next.melodyTracks.some((t) => t.id === active) ? active : "melody";
       this.sequencer = next;
+      this.syncInstrumentMixerTracks();
+      this.instrumentTracks().forEach((track) => this.refreshInstrumentTrackMeta(track));
+    }
+
+    instrumentTracks() {
+      if (!this.sequencer.melodyTracks || !this.sequencer.melodyTracks.length) {
+        this.sequencer.melodyTracks = defaultInstrumentTracks(this.sequencer.voice, this.sequencer.melody);
+      }
+      return this.sequencer.melodyTracks;
+    }
+
+    findInstrumentTrack(id) {
+      return this.instrumentTracks().find((t) => t.id === id) || this.instrumentTracks()[0];
+    }
+
+    activeInstrumentTrack() {
+      return this.findInstrumentTrack(this.sequencer.activeTrackId || "melody");
+    }
+
+    syncMelodyFromTrack2() {
+      const track = this.instrumentTracks()[0];
+      if (!track) return;
+      this.sequencer.melody = track.notes;
+      this.sequencer.voice = track.voice;
+    }
+
+    syncTrack2FromMelody() {
+      const tracks = this.instrumentTracks();
+      if (!tracks[0]) return;
+      tracks[0].notes = this.sequencer.melody;
+      tracks[0].voice = this.sequencer.voice || tracks[0].voice;
+    }
+
+    refreshInstrumentTrackMeta(track) {
+      const mixer = this.tracks.find((t) => t.id === mixerIdForInstrument(track));
+      if (!mixer) return;
+      mixer.name = instrumentTrackTitle(track);
+      mixer.role = "Scale-locked " + voiceName(track.voice) + " grid";
+      mixer.color = INSTRUMENT_TRACK_COLORS[(track.number - 2) % INSTRUMENT_TRACK_COLORS.length];
+    }
+
+    syncInstrumentMixerTracks() {
+      const tracks = this.instrumentTracks();
+      tracks.forEach((inst) => {
+        const id = mixerIdForInstrument(inst);
+        let mixer = this.tracks.find((t) => t.id === id);
+        if (!mixer) {
+          mixer = defaultTrackState({
+            id,
+            name: instrumentTrackTitle(inst),
+            role: "Scale-locked " + voiceName(inst.voice) + " grid",
+            color: INSTRUMENT_TRACK_COLORS[(inst.number - 2) % INSTRUMENT_TRACK_COLORS.length],
+            sequencer: true,
+            instrumentTrack: true,
+          });
+          mixer.volume = 0.86;
+          mixer.locked = true;
+          this.tracks.push(mixer);
+        } else {
+          this.refreshInstrumentTrackMeta(inst);
+        }
+      });
+      const keep = {};
+      tracks.forEach((inst) => {
+        keep[mixerIdForInstrument(inst)] = true;
+      });
+      this.tracks = this.tracks.filter((track) => {
+        if (!track.instrumentTrack && String(track.id).indexOf("seqInst") !== 0) return true;
+        if (track.id === "seqMelody") return true;
+        if (keep[track.id]) return true;
+        if (this.graph && this.graph.tracks[track.id]) {
+          try { this.graph.tracks[track.id].gain.disconnect(); } catch (e) {}
+          delete this.graph.tracks[track.id];
+        }
+        return false;
+      });
+      this.syncMelodyFromTrack2();
+      if (this.graph) this.rebuildTrackNodes();
+      this.applyMix();
+    }
+
+    addInstrumentTrack() {
+      const tracks = this.instrumentTracks();
+      if (tracks.length >= MAX_INSTRUMENT_TRACKS) return null;
+      const used = {};
+      tracks.forEach((t) => { used[t.number] = true; });
+      let number = 3;
+      while (used[number]) number += 1;
+      const inst = makeInstrumentTrack(number);
+      tracks.push(inst);
+      this.sequencer.activeTrackId = inst.id;
+      this.syncInstrumentMixerTracks();
+      return inst;
+    }
+
+    removeInstrumentTrack(id) {
+      if (!id || id === "melody") return false;
+      const tracks = this.instrumentTracks();
+      const idx = tracks.findIndex((t) => t.id === id);
+      if (idx < 1) return false;
+      tracks.splice(idx, 1);
+      if (this.sequencer.activeTrackId === id) this.sequencer.activeTrackId = "melody";
+      this.syncInstrumentMixerTracks();
+      return true;
+    }
+
+    setInstrumentVoice(id, voice) {
+      const track = this.findInstrumentTrack(id);
+      if (!track || SEQ_VOICE_IDS.indexOf(voice) < 0) return;
+      track.voice = voice;
+      track.sustain = defaultSustainForVoice(voice);
+      if (track.id === "melody") this.sequencer.voice = voice;
+      this.refreshInstrumentTrackMeta(track);
+    }
+
+    setInstrumentSustain(id, on) {
+      const track = this.findInstrumentTrack(id);
+      if (!track) return;
+      track.sustain = !!on;
+    }
+
+    setInstrumentDrive(id, pct) {
+      const track = this.findInstrumentTrack(id);
+      if (!track) return;
+      track.drive = Math.max(0, Math.min(100, Number(pct) || 0));
+      this.applyDrive(mixerIdForInstrument(track));
+    }
+
+    applyDrive(trackId) {
+      if (!this.graph || !this.graph.tracks[trackId]) return;
+      const nodes = this.graph.tracks[trackId];
+      if (!nodes.shaper) return;
+      const inst = this.instrumentTracks().find((t) => mixerIdForInstrument(t) === trackId);
+      const amount = inst ? inst.drive / 100 : 0;
+      nodes.shaper.curve = makeDistortionCurve(amount);
+      nodes.makeup.gain.setTargetAtTime(distortionMakeup(amount), this.ctx.currentTime, 0.02);
+    }
+
+    setPitchBend(amount) {
+      this.pitchBend = Math.max(-1, Math.min(1, Number(amount) || 0));
+      this.applyWheelFx();
+    }
+
+    setModAmount(amount) {
+      this.modAmount = Math.max(0, Math.min(1, Number(amount) || 0));
+      this.applyWheelFx();
+    }
+
+    applyWheelFx() {
+      if (!this.ctx) return;
+      const now = this.ctx.currentTime;
+      const activeId = mixerIdForInstrument(this.activeInstrumentTrack());
+      const bend = this.pitchBend * 200;
+      const vib = this.modAmount * 38 * Math.sin(now * Math.PI * 2 * 5.4);
+      for (let i = capturedOscs.length - 1; i >= 0; i--) {
+        const item = capturedOscs[i];
+        try {
+          if (item.osc.frequency.value < 20) continue;
+          if (item.trackId !== activeId) continue;
+          const base = item.baseDetune || 0;
+          item.osc.detune.setTargetAtTime(base + bend + vib, now, 0.025);
+        } catch (e) {
+          capturedOscs.splice(i, 1);
+        }
+      }
+      const nodes = this.graph && this.graph.tracks[activeId];
+      if (nodes && nodes.wobble) {
+        const freq = 14000 - this.modAmount * 9800 + Math.sin(now * Math.PI * 2 * 4.2) * this.modAmount * 1800;
+        nodes.wobble.frequency.setTargetAtTime(Math.max(420, freq), now, 0.04);
+        nodes.wobble.Q.setTargetAtTime(0.7 + this.modAmount * 4.5, now, 0.04);
+      }
+    }
+
+    setActiveInstrumentTrack(id) {
+      const track = this.findInstrumentTrack(id);
+      this.sequencer.activeTrackId = track.id;
+      return track;
+    }
+
+    clearInstrumentTrack(id) {
+      const track = this.findInstrumentTrack(id);
+      if (!track) return;
+      track.notes = emptyPart();
+      if (track.id === "melody") this.sequencer.melody = track.notes;
+    }
+
+    instrumentTrackRuns(id) {
+      const track = this.findInstrumentTrack(id);
+      return tiedNoteRuns(track.notes, this.sequencer.steps, track.sustain);
     }
 
     clearBeatGrid() {
@@ -537,18 +1018,26 @@
     }
 
     clearMelodyGrid() {
-      this.sequencer.melody = Array(32).fill(null);
+      this.instrumentTracks().forEach((track) => {
+        track.notes = emptyPart();
+      });
+      this.sequencer.melody = this.instrumentTracks()[0].notes;
     }
 
     clearInstrument(id) {
       if (id === "drums") this.clearBeatGrid();
       else if (id === "melody") this.clearMelodyGrid();
+      else if (this.findInstrumentTrack(id) && (id === "melody" || String(id).indexOf("inst") === 0)) this.clearInstrumentTrack(id);
       else if (this.sequencer.parts[id]) this.sequencer.parts[id] = Array(32).fill(null);
     }
 
     clearAllSequencer() {
       this.clearBeatGrid();
-      this.clearMelodyGrid();
+      this.sequencer.melodyTracks = defaultInstrumentTracks("rhodes", emptyPart());
+      this.sequencer.melody = this.sequencer.melodyTracks[0].notes;
+      this.sequencer.voice = "rhodes";
+      this.sequencer.activeTrackId = "melody";
+      this.syncInstrumentMixerTracks();
       ["bass", "keys", "horns", "pads", "perc"].forEach((id) => this.clearInstrument(id));
     }
 
@@ -560,8 +1049,19 @@
     writeLiveNote(instrument, midi, step) {
       const s = Math.max(0, Math.min(31, step));
       const cell = { midi, vel: 0.86, dur: 1 };
-      if (instrument === "melody") this.sequencer.melody[s] = cell;
-      else if (this.sequencer.parts[instrument]) this.sequencer.parts[instrument][s] = cell;
+      if (instrument === "melody" || instrument === "active") {
+        const track = instrument === "active" ? this.activeInstrumentTrack() : this.findInstrumentTrack("melody");
+        track.notes[s] = cell;
+        if (track.id === "melody") this.sequencer.melody = track.notes;
+        return;
+      }
+      const stacked = this.instrumentTracks().find((t) => t.id === instrument);
+      if (stacked) {
+        stacked.notes[s] = cell;
+        if (stacked.id === "melody") this.sequencer.melody = stacked.notes;
+        return;
+      }
+      if (this.sequencer.parts[instrument]) this.sequencer.parts[instrument][s] = cell;
     }
 
     toggleBeatCell(row, step) {
@@ -570,10 +1070,12 @@
       this.sequencer.beat[row][step] = on ? 0 : 0.92;
     }
 
-    setMelodyCell(step, midi) {
-      const current = this.sequencer.melody[step];
-      if (current && current.midi === midi) this.sequencer.melody[step] = null;
-      else this.sequencer.melody[step] = { midi, vel: 0.82, dur: 1 };
+    setMelodyCell(step, midi, trackId) {
+      const track = this.findInstrumentTrack(trackId || "melody");
+      const current = track.notes[step];
+      if (current && current.midi === midi) track.notes[step] = null;
+      else track.notes[step] = { midi, vel: 0.82, dur: 1 };
+      if (track.id === "melody") this.sequencer.melody = track.notes;
     }
 
     applyQuickFill(kind) {
@@ -639,6 +1141,7 @@
         this.buildLiveGraph();
       }
       if (this.ctx.state === "suspended") await this.ctx.resume();
+      this.meterLoop();
     }
 
     buildLiveGraph() {
@@ -677,7 +1180,7 @@
 
     sendAmount(id) {
       if (id === "pads" || id === "horns" || id === "seqPads" || id === "seqHorns") return 0.55;
-      if (id === "keys" || id === "seqKeys" || id === "seqMelody") return 0.28;
+      if (id === "keys" || id === "seqKeys" || id === "seqMelody" || String(id).indexOf("seqInst") === 0) return 0.28;
       return 0.12;
     }
 
@@ -690,12 +1193,33 @@
       analyser.fftSize = 512;
       const send = ctx.createGain();
       send.gain.value = this.sendAmount(track.id);
-      input.connect(gain);
+      let shaper = null;
+      let makeup = null;
+      let wobble = null;
+      if (track.instrumentTrack || track.id === "seqMelody" || String(track.id).indexOf("seqInst") === 0) {
+        const inst = this.instrumentTracks().find((t) => mixerIdForInstrument(t) === track.id);
+        const amount = inst ? inst.drive / 100 : 0;
+        shaper = ctx.createWaveShaper();
+        shaper.curve = makeDistortionCurve(amount);
+        shaper.oversample = "2x";
+        makeup = ctx.createGain();
+        makeup.gain.value = distortionMakeup(amount);
+        wobble = ctx.createBiquadFilter();
+        wobble.type = "lowpass";
+        wobble.frequency.value = 14000;
+        wobble.Q.value = 0.7;
+        input.connect(shaper);
+        shaper.connect(makeup);
+        makeup.connect(wobble);
+        wobble.connect(gain);
+      } else {
+        input.connect(gain);
+      }
       gain.connect(analyser);
       analyser.connect(master);
       gain.connect(send);
       send.connect(reverb);
-      return { input, gain, analyser, send, fileSource: null };
+      return { input, gain, analyser, send, fileSource: null, shaper, makeup, wobble };
     }
 
     rebuildTrackNodes() {
@@ -718,7 +1242,9 @@
         if (nodes.fileSource) {
           nodes.fileSource.playbackRate.setTargetAtTime(this.effectiveBpm(track) / 120, this.ctx.currentTime, 0.03);
         }
+        if (nodes.shaper) this.applyDrive(track.id);
       });
+      this.applyWheelFx();
     }
 
     setPreset(id) {
@@ -792,7 +1318,7 @@
 
     playClick(time, accent) {
       if (!this.ctx || !this.graph) return;
-      const osc = this.ctx.createOscillator();
+      const osc = makeOsc(this.ctx);
       osc.type = "square";
       osc.frequency.value = accent ? 1480 : 980;
       const g = envGain(this.ctx, this.graph.master, time, accent ? 0.22 : 0.14, 0.002, 0, 0.05);
@@ -801,9 +1327,11 @@
       osc.stop(time + 0.07);
     }
 
-    playMelodyNote(ctx, dest, time, cell, stepDur, voice) {
+    playMelodyNote(ctx, dest, time, cell, stepDur, voice, spanSteps) {
       if (!cell) return;
-      const dur = Math.max(1, cell.dur || 1) * stepDur * 0.95;
+      const steps = Math.max(1, spanSteps || cell.dur || 1);
+      const tied = steps > 1;
+      const dur = steps * stepDur * (tied ? 1.02 : 0.95);
       const vel = cell.vel || 0.8;
       const playOne = (midi, amount) => {
         playKeyedVoice(ctx, dest, time, midi, dur, amount, voice);
@@ -811,6 +1339,35 @@
       playOne(cell.midi, vel);
       if (cell.fifth) playOne(cell.fifth, vel * 0.72);
       if (cell.third) playOne(cell.third, vel * 0.62);
+    }
+
+    playInstrumentTrackStep(ctx, dest, track, step, time, stepDur) {
+      const inst = this.instrumentTracks().find((t) => mixerIdForInstrument(t) === track.id);
+      if (!inst) return;
+      const s = step % this.sequencer.steps;
+      const cell = inst.notes[s];
+      if (!cell) return;
+      const prevCapture = captureTrackId;
+      captureTrackId = ctx === this.ctx ? track.id : null;
+      if (inst.sustain) {
+        const runs = tiedNoteRuns(inst.notes, this.sequencer.steps, true);
+        const run = runs.find((r) => r.start === s);
+        if (!run) {
+          captureTrackId = prevCapture;
+          return;
+        }
+        this.playMelodyNote(ctx, dest, time, run.cell, stepDur, inst.voice, run.length);
+        capturedOscs.forEach((item) => {
+          if (item.trackId === track.id) item.baseDetune = item.osc.detune.value;
+        });
+        captureTrackId = prevCapture;
+        return;
+      }
+      this.playMelodyNote(ctx, dest, time, cell, stepDur, inst.voice, cell.dur || 1);
+      capturedOscs.forEach((item) => {
+        if (item.trackId === track.id) item.baseDetune = item.osc.detune.value;
+      });
+      captureTrackId = prevCapture;
     }
 
     playPartCell(ctx, dest, time, cell, stepDur, instrument) {
@@ -850,10 +1407,16 @@
     }
 
     liveTrackFor(instrument) {
+      if (instrument === "melody" || instrument === "active" || SEQ_VOICE_IDS.indexOf(instrument) >= 0) {
+        const active = this.activeInstrumentTrack();
+        const voice = SEQ_VOICE_IDS.indexOf(instrument) >= 0 ? instrument : (this.sequencer.liveVoice || active.voice);
+        return { trackId: mixerIdForInstrument(active), part: "melody", voice };
+      }
+      const stacked = this.instrumentTracks().find((t) => t.id === instrument);
+      if (stacked) return { trackId: mixerIdForInstrument(stacked), part: "melody", voice: stacked.voice };
       if (instrument === "bass") return { trackId: "seqBass", part: "bass" };
       if (instrument === "brass" || instrument === "horns") return { trackId: "seqHorns", part: "horns" };
       if (instrument === "pads") return { trackId: "seqPads", part: "pads" };
-      if (instrument === "melody") return { trackId: "seqMelody", part: "melody" };
       return { trackId: "seqKeys", part: "keys" };
     }
 
@@ -871,26 +1434,47 @@
       if (!nodes) return;
       const time = this.ctx.currentTime + 0.006;
       const amount = vel || 0.86;
-      const voice = KEYS_VOICES.indexOf(instrument) >= 0 ? instrument : (instrument === "melody" ? this.sequencer.voice : instrument);
-      if (voice === "organ" || instrument === "organ") {
-        this.heldVoices[route.trackId + ":" + midi] = this.startHeldOrgan(nodes.input, midi, amount, time);
+      const voice = route.voice || (SEQ_VOICE_IDS.indexOf(instrument) >= 0 ? instrument : this.sequencer.liveVoice);
+      const prevCapture = captureTrackId;
+      captureTrackId = route.trackId;
+      if (voice === "organ" || instrument === "organ" || SUSTAIN_VOICES.indexOf(voice) >= 0) {
+        this.heldVoices[route.trackId + ":" + midi] = voice === "organ"
+          ? this.startHeldOrgan(nodes.input, midi, amount, time)
+          : this.startHeldVoice(nodes.input, midi, amount, time, voice);
+        capturedOscs.forEach((item) => {
+          if (item.trackId === route.trackId) item.baseDetune = item.osc.detune.value;
+        });
+        captureTrackId = prevCapture;
         return;
       }
       const stepDur = 60 / this.masterBpm / 4;
-      if (route.part === "melody") this.playMelodyNote(this.ctx, nodes.input, time, { midi, vel: amount, dur: 2 }, stepDur, this.sequencer.voice);
+      if (route.part === "melody") this.playMelodyNote(this.ctx, nodes.input, time, { midi, vel: amount, dur: 2 }, stepDur, voice);
       else if (route.part === "keys") {
-        const keysVoice = KEYS_VOICES.indexOf(instrument) >= 0 ? instrument : this.sequencer.keysVoice;
+        const keysVoice = SEQ_VOICE_IDS.indexOf(instrument) >= 0 ? instrument : this.sequencer.keysVoice;
         playKeyedVoice(this.ctx, nodes.input, time, midi, 0.55, amount, keysVoice);
       } else {
         this.playPartCell(this.ctx, nodes.input, time, { midi, vel: amount, dur: route.part === "pads" ? 4 : 2 }, stepDur, route.part);
       }
+      capturedOscs.forEach((item) => {
+        if (item.trackId === route.trackId) item.baseDetune = item.osc.detune.value;
+      });
+      captureTrackId = prevCapture;
+    }
+
+    startHeldVoice(dest, midi, vel, time, voice) {
+      const gate = this.ctx.createGain();
+      gate.gain.setValueAtTime(0.0001, time);
+      gate.gain.exponentialRampToValueAtTime(1, time + 0.03);
+      gate.connect(dest);
+      playKeyedVoice(this.ctx, gate, time, midi, 12, vel, voice);
+      return [{ gate, held: true }];
     }
 
     startHeldOrgan(dest, midi, vel, time) {
       const freq = midiToFreq(midi);
       const nodes = [];
       [[0.5, 0.16], [1, 0.32], [2, 0.2], [3, 0.11], [4, 0.08], [8, 0.04]].forEach(([harm, amp]) => {
-        const osc = this.ctx.createOscillator();
+        const osc = makeOsc(this.ctx);
         osc.type = "sine";
         osc.frequency.value = freq * harm;
         const g = this.ctx.createGain();
@@ -910,11 +1494,16 @@
       const held = this.heldVoices[key];
       if (!held || !this.ctx) return;
       const now = this.ctx.currentTime;
-      held.forEach(({ osc, g }) => {
+      held.forEach((node) => {
         try {
-          g.gain.cancelScheduledValues(now);
-          g.gain.setTargetAtTime(0.0001, now, 0.04);
-          osc.stop(now + 0.18);
+          if (node.held && node.gate) {
+            node.gate.gain.cancelScheduledValues(now);
+            node.gate.gain.setTargetAtTime(0.0001, now, 0.05);
+            return;
+          }
+          node.g.gain.cancelScheduledValues(now);
+          node.g.gain.setTargetAtTime(0.0001, now, 0.04);
+          node.osc.stop(now + 0.18);
         } catch (e) {}
       });
       delete this.heldVoices[key];
@@ -1096,9 +1685,8 @@
         }
       }
 
-      if (track.id === "seqMelody") {
-        const s = step % this.sequencer.steps;
-        this.playMelodyNote(ctx, dest, time, this.sequencer.melody[s], stepDur, this.sequencer.voice);
+      if (track.id === "seqMelody" || String(track.id).indexOf("seqInst") === 0) {
+        this.playInstrumentTrackStep(ctx, dest, track, step, time, stepDur);
       }
 
       const partMap = { seqBass: "bass", seqKeys: "keys", seqHorns: "horns", seqPads: "pads", seqPerc: "perc" };
@@ -1130,6 +1718,7 @@
             this.levels[track.id] = Math.max(now, (this.levels[track.id] || 0) * 0.82);
           });
         }
+        this.applyWheelFx();
         if (this.onTick) this.onTick();
         this.raf = requestAnimationFrame(tick);
       };
@@ -1145,6 +1734,7 @@
         loop: this.loop,
         blankActive: this.blankActive,
         sequencer: this.cloneSequencer(),
+        modAmount: this.modAmount,
         tracks: this.tracks.map((t) => ({
           id: t.id,
           name: t.name,
@@ -1159,6 +1749,7 @@
           source: t.source,
           fileName: t.fileName,
           sequencer: !!t.sequencer,
+          instrumentTrack: !!t.instrumentTrack || t.id === "seqMelody" || String(t.id).indexOf("seqInst") === 0,
         })),
       };
     }
@@ -1171,6 +1762,8 @@
       this.masterVolume = snap.masterVolume != null ? snap.masterVolume : 0.85;
       this.loop = snap.loop !== false;
       this.blankActive = !!snap.blankActive;
+      this.modAmount = snap.modAmount != null ? Math.max(0, Math.min(1, snap.modAmount)) : 0;
+      this.pitchBend = 0;
       if (Array.isArray(snap.tracks)) {
         snap.tracks.forEach((saved) => {
           let track = this.tracks.find((t) => t.id === saved.id);
@@ -1178,6 +1771,17 @@
             track = this.addCustomTrack();
             track.id = saved.id;
             track.name = saved.name;
+          }
+          if (!track && (saved.instrumentTrack || String(saved.id).indexOf("seqInst") === 0)) {
+            track = defaultTrackState({
+              id: saved.id,
+              name: saved.name || saved.id,
+              role: saved.role || "Scale-locked instrument grid",
+              color: saved.color || "#7ad0b0",
+              sequencer: true,
+              instrumentTrack: true,
+            });
+            this.tracks.push(track);
           }
           if (!track) return;
           track.volume = saved.volume;
@@ -1198,6 +1802,15 @@
         });
       }
       this.restoreSequencer(snap.sequencer);
+      if (Array.isArray(snap.tracks)) {
+        snap.tracks.forEach((saved) => {
+          const track = this.tracks.find((t) => t.id === saved.id);
+          if (!track) return;
+          if (saved.volume != null) track.volume = saved.volume;
+          track.mute = !!saved.mute;
+          track.solo = !!saved.solo;
+        });
+      }
       this.applyMix();
     }
 
@@ -1234,7 +1847,25 @@
         gain.gain.value = this.trackAudible(track) ? track.volume : 0;
         const send = offline.createGain();
         send.gain.value = this.sendAmount(track.id);
-        input.connect(gain);
+        if (track.instrumentTrack || track.id === "seqMelody" || String(track.id).indexOf("seqInst") === 0) {
+          const inst = this.instrumentTracks().find((t) => mixerIdForInstrument(t) === track.id);
+          const amount = inst ? inst.drive / 100 : 0;
+          const shaper = offline.createWaveShaper();
+          shaper.curve = makeDistortionCurve(amount);
+          shaper.oversample = "2x";
+          const makeup = offline.createGain();
+          makeup.gain.value = distortionMakeup(amount);
+          const wobble = offline.createBiquadFilter();
+          wobble.type = "lowpass";
+          wobble.frequency.value = 14000 - this.modAmount * 9800;
+          wobble.Q.value = 0.7 + this.modAmount * 4.5;
+          input.connect(shaper);
+          shaper.connect(makeup);
+          makeup.connect(wobble);
+          wobble.connect(gain);
+        } else {
+          input.connect(gain);
+        }
         gain.connect(master);
         gain.connect(send);
         send.connect(reverb);
@@ -1332,5 +1963,5 @@
   }
 
   global.MixerEngine = MixerEngine;
-  global.StudioAudio = { dbFromGain, midiToFreq };
+  global.StudioAudio = { dbFromGain, midiToFreq, makeDistortionCurve, distortionMakeup };
 })(window);

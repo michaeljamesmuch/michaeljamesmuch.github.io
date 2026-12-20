@@ -9,6 +9,11 @@
     SEQ_VOICES,
     KEYS_VOICES,
     ASSIGN_TARGETS,
+    MAX_INSTRUMENT_TRACKS,
+    voiceName,
+    mixerIdForInstrument,
+    instrumentTrackTitle,
+    tieRoleAt,
   } = window.StudioPatterns;
   const SAVE_KEY = "michaels-studio-mixer-saves";
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -61,6 +66,8 @@
     assignSelect: document.getElementById("assignSelect"),
     beatGrid: document.getElementById("beatGrid"),
     melodyGrid: document.getElementById("melodyGrid"),
+    instrumentTracks: document.getElementById("instrumentTracks"),
+    btnAddInstrumentTrack: document.getElementById("btnAddInstrumentTrack"),
     seqStatus: document.getElementById("seqStatus"),
     btnModeBeatbox: document.getElementById("btnModeBeatbox"),
     btnModeDotDash: document.getElementById("btnModeDotDash"),
@@ -367,19 +374,31 @@
     });
   }
 
+  function currentAssignTargets() {
+    const stacked = engine.instrumentTracks().map((track) => ({
+      id: track.id,
+      trackId: mixerIdForInstrument(track),
+      name: instrumentTrackTitle(track),
+      stacked: true,
+    }));
+    return ASSIGN_TARGETS.concat(stacked);
+  }
+
   function fillSelects() {
     els.scaleSelect.innerHTML = SEQ_SCALE_ORDER.map((id) => `<option value="${id}">${SEQ_SCALES[id].name}</option>`).join("");
     els.voiceSelect.innerHTML = SEQ_VOICES.map((v) => `<option value="${v.id}">${v.name}</option>`).join("");
-    els.assignSelect.innerHTML = ASSIGN_TARGETS.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
+    const targets = currentAssignTargets();
+    els.assignSelect.innerHTML = targets.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
     els.scaleSelect.value = engine.sequencer.scale;
     els.voiceSelect.value = engine.sequencer.voice;
+    if (!targets.some((t) => t.id === assignTarget)) assignTarget = "drums";
     els.assignSelect.value = assignTarget;
   }
 
   function renderAssignButtons() {
     const paint = (row, send) => {
       row.innerHTML = "";
-      ASSIGN_TARGETS.forEach((target) => {
+      currentAssignTargets().forEach((target) => {
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "btn assign" + (!send && assignTarget === target.id ? " on" : "");
@@ -425,29 +444,148 @@
     });
   }
 
+  function voiceOptions(selected) {
+    return SEQ_VOICES.map((v) => `<option value="${v.id}"${v.id === selected ? " selected" : ""}>${v.name}</option>`).join("");
+  }
+
   function renderMelodyGrid() {
+    renderInstrumentTracks();
+  }
+
+  function renderInstrumentTracks() {
     const steps = engine.sequencer.steps;
     const notes = currentScale().notes;
     const play = engine.currentSeqStep();
-    let html = `<div class="seq-grid melody" style="--steps:${steps}">`;
-    html += `<div class="seq-label"></div>`;
-    for (let s = 0; s < steps; s++) html += `<div class="seq-num${s % 4 === 0 ? " group" : ""}${play === s ? " play" : ""}">${(s % 4) + 1}</div>`;
-    notes.forEach((midi) => {
-      html += `<div class="seq-label">${NOTE_NAMES[midi % 12]}</div>`;
-      for (let s = 0; s < steps; s++) {
-        const cell = engine.sequencer.melody[s];
-        const on = cell && cell.midi === midi;
-        html += `<button type="button" class="seq-cell note${on ? " on" : ""}${s % 4 === 0 ? " group" : ""}${play === s ? " play" : ""}" data-midi="${midi}" data-step="${s}" aria-pressed="${!!on}" aria-label="Melody ${NOTE_NAMES[midi % 12]} step ${s + 1}"></button>`;
-      }
-    });
-    html += `</div>`;
-    els.melodyGrid.innerHTML = html;
-    els.melodyGrid.querySelectorAll("[data-midi]").forEach((btn) => {
+    const tracks = engine.instrumentTracks();
+    els.instrumentTracks.innerHTML = tracks.map((track) => {
+      const mixerId = mixerIdForInstrument(track);
+      const mixer = engine.tracks.find((t) => t.id === mixerId) || { mute: false, solo: false };
+      const active = engine.sequencer.activeTrackId === track.id;
+      let grid = `<div class="seq-scroll"><div class="seq-grid melody" style="--steps:${steps}">`;
+      grid += `<div class="seq-label"></div>`;
+      for (let s = 0; s < steps; s++) grid += `<div class="seq-num${s % 4 === 0 ? " group" : ""}${play === s ? " play" : ""}">${(s % 4) + 1}</div>`;
+      notes.forEach((midi) => {
+        grid += `<div class="seq-label">${NOTE_NAMES[midi % 12]}</div>`;
+        for (let s = 0; s < steps; s++) {
+          const cell = track.notes[s];
+          const on = cell && cell.midi === midi;
+          const role = on ? tieRoleAt(track.notes, s, steps, track.sustain) : "";
+          const tiedNext = on && track.sustain && (role === "start" || role === "mid");
+          grid += `<button type="button" class="seq-cell note${on ? " on" : ""}${role && role !== "single" ? " tie-" + role : ""}${tiedNext ? " tied-next" : ""}${s % 4 === 0 ? " group" : ""}${play === s ? " play" : ""}" data-track="${track.id}" data-midi="${midi}" data-step="${s}" aria-pressed="${!!on}" aria-label="${instrumentTrackTitle(track)} ${NOTE_NAMES[midi % 12]} step ${s + 1}"></button>`;
+        }
+      });
+      grid += `</div></div>`;
+      return `
+        <article class="inst-track${active ? " active" : ""}" data-inst-track="${track.id}">
+          <div class="inst-track-head">
+            <h3 class="inst-track-title">${instrumentTrackTitle(track)}</h3>
+            <div class="inst-track-actions">
+              <button type="button" class="btn mute${mixer.mute ? " on" : ""}" data-inst-mute="${track.id}" aria-pressed="${!!mixer.mute}">Mute</button>
+              <button type="button" class="btn solo${mixer.solo ? " on" : ""}" data-inst-solo="${track.id}" aria-pressed="${!!mixer.solo}">Solo</button>
+              <button type="button" class="btn" data-inst-clear="${track.id}">Clear</button>
+              ${track.number > 2 ? `<button type="button" class="btn" data-inst-remove="${track.id}">Remove</button>` : ""}
+            </div>
+          </div>
+          <div class="inst-track-tools">
+            <label class="select-label">Instrument Voice
+              <select data-inst-voice="${track.id}">${voiceOptions(track.voice)}</select>
+            </label>
+            <button type="button" class="btn toggle${track.sustain ? " on" : ""}" data-inst-sustain="${track.id}" aria-pressed="${!!track.sustain}">Hold Connected Notes</button>
+            <button type="button" class="btn active-track${active ? " on" : ""}" data-inst-active="${track.id}" aria-pressed="${active}">${active ? "Active for Keyboard / Voice" : "Make Active for Keyboard / Voice"}</button>
+            <label class="select-label">Drive
+              <strong class="drive-readout" data-drive-label="${track.id}">${Math.round(track.drive || 0)}%</strong>
+              <input type="range" min="0" max="100" step="1" value="${Math.round(track.drive || 0)}" data-inst-drive="${track.id}" aria-label="${instrumentTrackTitle(track)} distortion drive" />
+            </label>
+          </div>
+          ${grid}
+        </article>
+      `;
+    }).join("");
+    els.btnAddInstrumentTrack.disabled = tracks.length >= MAX_INSTRUMENT_TRACKS;
+    els.btnAddInstrumentTrack.textContent = tracks.length >= MAX_INSTRUMENT_TRACKS ? "Track Limit Reached" : "+ Add Track";
+    els.instrumentTracks.querySelectorAll("[data-midi]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        engine.setMelodyCell(Number(btn.getAttribute("data-step")), Number(btn.getAttribute("data-midi")));
-        renderMelodyGrid();
+        engine.setMelodyCell(Number(btn.getAttribute("data-step")), Number(btn.getAttribute("data-midi")), btn.getAttribute("data-track"));
+        renderInstrumentTracks();
       });
     });
+    els.instrumentTracks.querySelectorAll("[data-inst-voice]").forEach((sel) => {
+      sel.addEventListener("change", () => {
+        const id = sel.getAttribute("data-inst-voice");
+        engine.setInstrumentVoice(id, sel.value);
+        if (id === "melody") {
+          els.voiceSelect.value = sel.value;
+          engine.sequencer.liveVoice = sel.value;
+          renderKeysVoices();
+        }
+        fillSelects();
+        renderAssignButtons();
+        renderInstrumentTracks();
+        renderChannels();
+      });
+    });
+    els.instrumentTracks.querySelectorAll("[data-inst-sustain]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const id = btn.getAttribute("data-inst-sustain");
+        const track = engine.findInstrumentTrack(id);
+        engine.setInstrumentSustain(id, !track.sustain);
+        renderInstrumentTracks();
+      });
+    });
+    els.instrumentTracks.querySelectorAll("[data-inst-active]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        engine.setActiveInstrumentTrack(btn.getAttribute("data-inst-active"));
+        renderInstrumentTracks();
+        renderWheels();
+      });
+    });
+    els.instrumentTracks.querySelectorAll("[data-inst-clear]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        engine.clearInstrumentTrack(btn.getAttribute("data-inst-clear"));
+        renderInstrumentTracks();
+      });
+    });
+    els.instrumentTracks.querySelectorAll("[data-inst-remove]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        engine.removeInstrumentTrack(btn.getAttribute("data-inst-remove"));
+        fillSelects();
+        renderAssignButtons();
+        renderInstrumentTracks();
+        renderChannels();
+      });
+    });
+    els.instrumentTracks.querySelectorAll("[data-inst-mute]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const track = engine.findInstrumentTrack(btn.getAttribute("data-inst-mute"));
+        const mixer = engine.tracks.find((t) => t.id === mixerIdForInstrument(track));
+        if (!mixer) return;
+        mixer.mute = !mixer.mute;
+        engine.applyMix();
+        renderInstrumentTracks();
+        renderChannels();
+      });
+    });
+    els.instrumentTracks.querySelectorAll("[data-inst-solo]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const track = engine.findInstrumentTrack(btn.getAttribute("data-inst-solo"));
+        const mixer = engine.tracks.find((t) => t.id === mixerIdForInstrument(track));
+        if (!mixer) return;
+        mixer.solo = !mixer.solo;
+        engine.applyMix();
+        renderInstrumentTracks();
+        renderChannels();
+      });
+    });
+    els.instrumentTracks.querySelectorAll("[data-inst-drive]").forEach((el) => {
+      el.addEventListener("input", () => {
+        const id = el.getAttribute("data-inst-drive");
+        engine.setInstrumentDrive(id, Number(el.value));
+        const label = els.instrumentTracks.querySelector(`[data-drive-label="${id}"]`);
+        if (label) label.textContent = Math.round(engine.findInstrumentTrack(id).drive) + "%";
+        if (engine.sequencer.activeTrackId === id) renderWheels();
+      });
+    });
+    renderWheels();
   }
 
   function renderSequencer() {
@@ -458,7 +596,7 @@
     els.scaleSelect.value = engine.sequencer.scale;
     els.voiceSelect.value = engine.sequencer.voice;
     renderBeatGrid();
-    renderMelodyGrid();
+    renderInstrumentTracks();
     renderKeyboard();
   }
 
@@ -468,15 +606,10 @@
     lastSeqStep = step;
     document.querySelectorAll(".seq-cell, .seq-num").forEach((el) => el.classList.remove("play"));
     if (step < 0) return;
-    document.querySelectorAll(`.seq-cell[data-step="${step}"], .seq-num`).forEach((el, idx) => {
-      if (el.classList.contains("seq-num")) {
-        const nums = els.beatGrid.querySelectorAll(".seq-num");
-        const mnums = els.melodyGrid.querySelectorAll(".seq-num");
-        if (nums[step]) nums[step].classList.add("play");
-        if (mnums[step]) mnums[step].classList.add("play");
-      } else {
-        el.classList.add("play");
-      }
+    document.querySelectorAll(`.seq-cell[data-step="${step}"]`).forEach((el) => el.classList.add("play"));
+    document.querySelectorAll(".seq-grid").forEach((grid) => {
+      const nums = grid.querySelectorAll(".seq-num");
+      if (nums[step]) nums[step].classList.add("play");
     });
   }
 
@@ -491,10 +624,8 @@
       btn.addEventListener("click", () => {
         engine.sequencer.liveVoice = voice.id;
         if (KEYS_VOICES.indexOf(voice.id) >= 0) engine.sequencer.keysVoice = voice.id;
-        if (voice.id === "bass" || voice.id === "brass" || voice.id === "pads" || KEYS_VOICES.indexOf(voice.id) >= 0) {
-          engine.sequencer.voice = voice.id;
-          els.voiceSelect.value = voice.id;
-        }
+        engine.sequencer.liveVoice = voice.id;
+        if (KEYS_VOICES.indexOf(voice.id) >= 0) engine.sequencer.keysVoice = voice.id;
         renderKeysVoices();
       });
       els.keysVoiceRow.appendChild(btn);
@@ -540,11 +671,61 @@
   }
 
   function liveInstrument() {
-    const voice = engine.sequencer.liveVoice;
-    if (voice === "bass") return "bass";
-    if (voice === "brass") return "horns";
-    if (voice === "pads") return "pads";
-    return voice;
+    return engine.sequencer.liveVoice || "rhodes";
+  }
+
+  function wheelFaceTop(el, ratioFromBottom) {
+    const travel = Math.max(0, el.clientHeight - 36);
+    return (1 - ratioFromBottom) * travel + 4;
+  }
+
+  function renderWheels() {
+    const driveWheel = document.getElementById("driveWheel");
+    const pitchWheel = document.getElementById("pitchWheel");
+    const modWheel = document.getElementById("modWheel");
+    if (!driveWheel) return;
+    const track = engine.activeInstrumentTrack();
+    const drive = Math.round(track.drive || 0);
+    const pitch = engine.pitchBend || 0;
+    const mod = Math.round((engine.modAmount || 0) * 100);
+    document.getElementById("driveWheelValue").textContent = drive + "% · " + instrumentTrackTitle(track);
+    document.getElementById("pitchWheelValue").textContent = Math.abs(pitch) < 0.02 ? "Center" : (pitch > 0 ? "+" : "") + Math.round(pitch * 100);
+    document.getElementById("modWheelValue").textContent = mod + "%";
+    driveWheel.setAttribute("aria-valuenow", String(drive));
+    pitchWheel.setAttribute("aria-valuenow", String(Math.round(pitch * 100)));
+    modWheel.setAttribute("aria-valuenow", String(mod));
+    document.getElementById("driveWheelFace").style.top = wheelFaceTop(driveWheel, drive / 100) + "px";
+    document.getElementById("pitchWheelFace").style.top = wheelFaceTop(pitchWheel, (pitch + 1) / 2) + "px";
+    document.getElementById("modWheelFace").style.top = wheelFaceTop(modWheel, mod / 100) + "px";
+    const hint = document.getElementById("wheelHint");
+    if (hint) hint.textContent = "Drag a wheel up or down. Distortion is " + drive + "% on " + instrumentTrackTitle(track) + " and on live keyboard notes.";
+  }
+
+  function bindWheel(el, onChange, onRelease) {
+    const setFromEvent = (ev) => {
+      const rect = el.getBoundingClientRect();
+      const y = Math.max(0, Math.min(rect.height, ev.clientY - rect.top));
+      const ratio = 1 - y / rect.height;
+      onChange(ratio);
+    };
+    el.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      el.setPointerCapture(ev.pointerId);
+      engine.ensureContext();
+      setFromEvent(ev);
+    });
+    el.addEventListener("pointermove", (ev) => {
+      if (!el.hasPointerCapture(ev.pointerId)) return;
+      setFromEvent(ev);
+    });
+    const end = (ev) => {
+      if (el.hasPointerCapture && ev.pointerId != null && el.hasPointerCapture(ev.pointerId)) {
+        try { el.releasePointerCapture(ev.pointerId); } catch (e) {}
+      }
+      if (onRelease) onRelease();
+    };
+    el.addEventListener("pointerup", end);
+    el.addEventListener("pointercancel", end);
   }
 
   function currentRecordStep() {
@@ -559,13 +740,8 @@
     await engine.startLiveNote(instrument, midi, 0.9);
     if (liveRecord && engine.playing) {
       const step = currentRecordStep();
-      if (instrument === "bass" || instrument === "horns" || instrument === "pads") engine.writeLiveNote(instrument, midi, step);
-      else {
-        engine.sequencer.keysVoice = KEYS_VOICES.indexOf(instrument) >= 0 ? instrument : engine.sequencer.keysVoice;
-        engine.writeLiveNote("keys", midi, step);
-        engine.writeLiveNote("melody", midi, step);
-      }
-      renderMelodyGrid();
+      engine.writeLiveNote("active", midi, step);
+      renderInstrumentTracks();
     }
   }
 
@@ -609,16 +785,30 @@
   function applyAnalysis(analysis, instrument) {
     const target = instrument || assignTarget;
     const scale = currentScale();
-    if (voiceMode === "dotdash" && dotDashTarget === "melody" && target === "drums") {
+    const stacked = engine.instrumentTracks().find((t) => t.id === target);
+    if (voiceMode === "dotdash" && dotDashTarget === "melody" && (target === "drums" || stacked)) {
+      const dest = stacked || engine.activeInstrumentTrack();
       const mapped = StudioVoiceBeat.applyHitsToBeat(analysis.hits, {
         mode: "dotdash",
         target: "melody",
         steps: engine.sequencer.steps,
         overwrite: overwriteTake,
-        existingMelody: engine.sequencer.melody,
+        existingMelody: dest.notes,
         scale,
       });
-      engine.sequencer.melody = mapped.melody;
+      dest.notes = mapped.melody;
+      if (dest.id === "melody") engine.sequencer.melody = dest.notes;
+    } else if (stacked) {
+      const mapped = StudioVoiceBeat.applyHitsToBeat(analysis.hits, {
+        mode: voiceMode === "dotdash" ? "dotdash" : "dotdash",
+        target: "melody",
+        steps: engine.sequencer.steps,
+        overwrite: overwriteTake,
+        existingMelody: stacked.notes,
+        scale,
+      });
+      stacked.notes = mapped.melody;
+      if (stacked.id === "melody") engine.sequencer.melody = stacked.notes;
     } else if (target === "drums") {
       const mapped = StudioVoiceBeat.applyHitsToBeat(analysis.hits, {
         mode: voiceMode,
@@ -896,6 +1086,19 @@
     renderChannels();
   });
 
+  els.btnAddInstrumentTrack.addEventListener("click", () => {
+    const track = engine.addInstrumentTrack();
+    if (!track) {
+      els.seqStatus.textContent = "You can stack up to " + MAX_INSTRUMENT_TRACKS + " instrument tracks.";
+      return;
+    }
+    fillSelects();
+    renderAssignButtons();
+    renderInstrumentTracks();
+    renderChannels();
+    els.seqStatus.textContent = instrumentTrackTitle(track) + " is ready. Tap notes on its grid, or make it Active for Keyboard / Voice.";
+  });
+
   els.hiddenFile.addEventListener("change", async () => {
     const file = els.hiddenFile.files && els.hiddenFile.files[0];
     if (!file || !pendingTrackId) return;
@@ -926,10 +1129,12 @@
     engine.restoreSnapshot(saves[idx].snap);
     syncMasterControls();
     fillSelects();
+    renderAssignButtons();
     renderPresets();
     renderChannels();
     renderSequencer();
     renderKeysVoices();
+    renderWheels();
     els.mixStatus.textContent = "Loaded “" + saves[idx].name + "”.";
   });
 
@@ -999,9 +1204,13 @@
     renderSequencer();
   });
   els.voiceSelect.addEventListener("change", () => {
-    engine.sequencer.voice = els.voiceSelect.value;
+    engine.setInstrumentVoice("melody", els.voiceSelect.value);
     if (KEYS_VOICES.indexOf(engine.sequencer.voice) >= 0) engine.sequencer.keysVoice = engine.sequencer.voice;
     engine.sequencer.liveVoice = engine.sequencer.voice;
+    fillSelects();
+    renderAssignButtons();
+    renderInstrumentTracks();
+    renderChannels();
     renderKeysVoices();
   });
   els.assignSelect.addEventListener("change", () => setAssignTarget(els.assignSelect.value));
@@ -1081,12 +1290,41 @@
     }
   });
 
+  bindWheel(document.getElementById("driveWheel"), (ratio) => {
+    engine.setInstrumentDrive(engine.activeInstrumentTrack().id, Math.round(ratio * 100));
+    renderInstrumentTracks();
+  });
+  bindWheel(document.getElementById("pitchWheel"), (ratio) => {
+    engine.setPitchBend(ratio * 2 - 1);
+    renderWheels();
+  }, () => {
+    engine.setPitchBend(0);
+    renderWheels();
+  });
+  bindWheel(document.getElementById("modWheel"), (ratio) => {
+    engine.setModAmount(ratio);
+    renderWheels();
+  });
+  document.getElementById("btnResetDrive").addEventListener("click", () => {
+    engine.setInstrumentDrive(engine.activeInstrumentTrack().id, 0);
+    renderInstrumentTracks();
+  });
+  document.getElementById("btnCenterPitch").addEventListener("click", () => {
+    engine.setPitchBend(0);
+    renderWheels();
+  });
+  document.getElementById("btnResetMod").addEventListener("click", () => {
+    engine.setModAmount(0);
+    renderWheels();
+  });
+
   fillSelects();
   renderAssignButtons();
   renderPresets();
   renderChannels();
   renderSequencer();
   renderKeysVoices();
+  renderWheels();
   syncMasterControls();
   refreshSavedSelect();
   updateTransportUi();
@@ -1129,6 +1367,46 @@
       if (!lastAnalysis && lastTake) analyzeLastTake();
       if (lastAnalysis) applyAnalysis(lastAnalysis, instrument || assignTarget);
       return engine.cloneSequencer();
+    },
+    addInstrumentTrack: () => {
+      const track = engine.addInstrumentTrack();
+      fillSelects();
+      renderAssignButtons();
+      renderInstrumentTracks();
+      renderChannels();
+      return track;
+    },
+    removeInstrumentTrack: (id) => {
+      const ok = engine.removeInstrumentTrack(id);
+      fillSelects();
+      renderAssignButtons();
+      renderInstrumentTracks();
+      renderChannels();
+      return ok;
+    },
+    setInstrumentVoice: (id, voice) => {
+      engine.setInstrumentVoice(id, voice);
+      fillSelects();
+      renderAssignButtons();
+      renderInstrumentTracks();
+      renderChannels();
+    },
+    setActiveInstrumentTrack: (id) => {
+      engine.setActiveInstrumentTrack(id);
+      renderInstrumentTracks();
+    },
+    tiedRuns: (id) => engine.instrumentTrackRuns(id || "melody"),
+    setDrive: (id, pct) => {
+      engine.setInstrumentDrive(id || engine.activeInstrumentTrack().id, pct);
+      renderInstrumentTracks();
+    },
+    setPitchBend: (v) => {
+      engine.setPitchBend(v);
+      renderWheels();
+    },
+    setModAmount: (v) => {
+      engine.setModAmount(v);
+      renderWheels();
     },
     setLastTake: (take) => {
       lastTake = take;
