@@ -7,7 +7,14 @@
     { id: "strings", name: "Ambient Strings" },
     { id: "choir", name: "Space Choir" },
     { id: "goa", name: "Goa Trance" },
+    { id: "trio", name: "Harmonizing Trio" },
+    { id: "smallChoir", name: "Small Choir" },
+    { id: "largeChoir", name: "Large Choir" },
+    { id: "wind", name: "Wind in Leaves" },
+    { id: "ocean", name: "Ocean Waves" },
   ];
+  const VOCAL_CHOIR_IDS = ["trio", "smallChoir", "largeChoir"];
+  const NATURE_VOICE_IDS = ["wind", "ocean"];
   const AMBIENT_VOICE_IDS = AMBIENT_VOICES.map((v) => v.id);
   const AMBIENT_RANGES = [
     { id: "fifth", name: "±5 semitones" },
@@ -136,14 +143,83 @@
     return nearestScaleMidi(raw, scalePitchClasses(scale));
   }
 
+  function isVocalChoirVoice(voice) {
+    return VOCAL_CHOIR_IDS.indexOf(voice) >= 0;
+  }
+
+  function isNatureVoice(voice) {
+    return NATURE_VOICE_IDS.indexOf(voice) >= 0;
+  }
+
+  function natureTone(x, y, voice) {
+    const xx = clamp(x, 0, 1);
+    const yy = clamp(y, 0, 1);
+    if (voice === "ocean") {
+      const swell = 0.1 + yy * 0.9;
+      const crash = yy * yy;
+      const rumble = swell * (0.92 - xx * 0.38);
+      const foam = (0.06 + crash * 0.94) * (0.18 + xx * 0.82);
+      return {
+        kind: "ocean",
+        intensity: swell,
+        rumble: rumble,
+        foam: foam,
+        rumbleCut: 140 + (1 - xx) * 260 + yy * 90,
+        washCut: 280 + xx * 220 + yy * 160,
+        foamCut: 1600 + xx * 4800 + yy * 900,
+        shimmer: Math.round(xx * 100),
+        label: (yy < 0.28 ? "Receded" : yy > 0.72 ? "Crash" : "Swell") + " " + Math.round(swell * 100) + "% · " + (xx < 0.4 ? "Offshore" : xx > 0.7 ? "Foam" : "Shore") + " " + Math.round(xx * 100) + "%",
+      };
+    }
+    const intensity = 0.16 + yy * 0.84;
+    return {
+      kind: "wind",
+      intensity: intensity,
+      gustA: 240 + yy * 420 + xx * 280,
+      gustB: 520 + yy * 760 + xx * 980,
+      leaf: (0.05 + yy * 0.28) * (0.12 + xx * 0.88),
+      woodland: intensity * (0.92 - xx * 0.42),
+      leafCut: 2800 + xx * 4200 + yy * 800,
+      shimmer: Math.round(xx * 100),
+      label: (yy < 0.28 ? "Breeze" : yy > 0.72 ? "Canopy gust" : "Wind") + " " + Math.round(intensity * 100) + "% · " + (xx < 0.4 ? "Woodland" : xx > 0.7 ? "Leaves" : "Trees") + " " + Math.round(xx * 100) + "%",
+    };
+  }
+
+  function choirThirdSemitones(scale) {
+    const classes = scalePitchClasses(scale);
+    const rootMidi = scale && Number.isFinite(Number(scale.root)) ? Number(scale.root) : 60;
+    const rootPc = ((Math.round(rootMidi) % 12) + 12) % 12;
+    const majorPc = (rootPc + 4) % 12;
+    const minorPc = (rootPc + 3) % 12;
+    if (classes.indexOf(majorPc) >= 0 && classes.indexOf(minorPc) < 0) return 4;
+    return 3;
+  }
+
+  function vowelFormants(x) {
+    const t = clamp(Number(x) || 0, 0, 1);
+    const lerp = (a, b) => a + (b - a) * t;
+    return {
+      f1: lerp(310, 740),
+      f2: lerp(860, 1120),
+      f3: lerp(2240, 2480),
+      q1: lerp(8.4, 5.6),
+      q2: lerp(9.2, 6.4),
+      q3: lerp(7.1, 5.2),
+      morph: Math.round(t * 100),
+      vowel: t < 0.34 ? "ooh" : t > 0.66 ? "ahh" : "oh",
+    };
+  }
+
   function xToFilter(x, y, voice) {
     const xx = clamp(x, 0, 1);
     const yy = clamp(y, 0, 1);
     const goa = voice === "goa";
-    const minCut = goa ? 160 : 210;
-    const maxCut = goa ? 4800 : 6200;
+    const vocal = isVocalChoirVoice(voice);
+    const nature = isNatureVoice(voice);
+    const minCut = goa ? 160 : vocal ? 780 : nature ? 420 : 210;
+    const maxCut = goa ? 4800 : vocal ? 5600 : nature ? 7800 : 6200;
     const cutoff = minCut * Math.pow(maxCut / minCut, xx) * (1 + yy * 0.18);
-    const q = (goa ? 1.4 : 0.72) + xx * (goa ? 16 : 7.4);
+    const q = (goa ? 1.4 : vocal || nature ? 0.62 : 0.72) + xx * (goa ? 16 : vocal || nature ? 3.2 : 7.4);
     return {
       cutoff: clamp(cutoff, 80, 9000),
       q: clamp(q, 0.5, 18),
@@ -210,6 +286,8 @@
   global.StudioAmbient = {
     AMBIENT_VOICES,
     AMBIENT_VOICE_IDS,
+    VOCAL_CHOIR_IDS,
+    NATURE_VOICE_IDS,
     AMBIENT_RANGES,
     AMBIENT_RANGE_IDS,
     AMBIENT_LOOP_BARS,
@@ -226,6 +304,11 @@
     yToMidi,
     mappedMidi,
     xToFilter,
+    isVocalChoirVoice,
+    isNatureVoice,
+    natureTone,
+    choirThirdSemitones,
+    vowelFormants,
     loopDurationSec,
     sampleCurve,
     closeCurveLoop,

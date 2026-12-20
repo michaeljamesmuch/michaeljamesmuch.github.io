@@ -90,6 +90,44 @@
     return buf;
   }
 
+  function makePinkNoise(ctx, seconds) {
+    const len = Math.floor(ctx.sampleRate * (seconds || 2));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let b0 = 0;
+    let b1 = 0;
+    let b2 = 0;
+    let b3 = 0;
+    let b4 = 0;
+    let b5 = 0;
+    let b6 = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      b0 = 0.99886 * b0 + white * 0.0555179;
+      b1 = 0.99332 * b1 + white * 0.0750759;
+      b2 = 0.969 * b2 + white * 0.153852;
+      b3 = 0.8665 * b3 + white * 0.3104856;
+      b4 = 0.55 * b4 + white * 0.5329522;
+      b5 = -0.7616 * b5 - white * 0.016898;
+      data[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.11;
+      b6 = white * 0.115926;
+    }
+    return buf;
+  }
+
+  function makeBrownNoise(ctx, seconds) {
+    const len = Math.floor(ctx.sampleRate * (seconds || 2));
+    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
+    const data = buf.getChannelData(0);
+    let last = 0;
+    for (let i = 0; i < len; i++) {
+      const white = Math.random() * 2 - 1;
+      last = (last + 0.02 * white) / 1.02;
+      data[i] = Math.max(-1, Math.min(1, last * 3.5));
+    }
+    return buf;
+  }
+
   function makeImpulse(ctx, seconds, decay) {
     const len = Math.floor(ctx.sampleRate * seconds);
     const buf = ctx.createBuffer(2, len, ctx.sampleRate);
@@ -866,11 +904,490 @@
     if (voice === "goa") {
       return { waves: [["sawtooth", -5, 0.3], ["sawtooth", 6, 0.28], ["square", 0, 0.07]], sub: 0.16, attack: 0.03, formant: false, acid: true };
     }
+    if (voice === "trio") {
+      return {
+        vocal: true,
+        kind: "trio",
+        attack: 0.16,
+        formantMakeup: 2.35,
+        outGain: 1.15,
+        body: 0.24,
+        air: 0.26,
+        breath: 0,
+        cathedral: false,
+        delayTime: 0.29,
+        delayFb: 0.22,
+        delayWet: 0.18,
+        singers: [
+          { harm: 1, detune: -5, amp: 0.16, vibratoHz: 4.55, vibratoCents: 11, body: true },
+          { harm: "third", detune: 4, amp: 0.15, vibratoHz: 5.12, vibratoCents: 13, body: true },
+          { harm: 1.5, detune: -2, amp: 0.145, vibratoHz: 5.68, vibratoCents: 10, body: true },
+        ],
+      };
+    }
+    if (voice === "smallChoir") {
+      return {
+        vocal: true,
+        kind: "smallChoir",
+        attack: 0.2,
+        formantMakeup: 2.45,
+        outGain: 1.2,
+        body: 0.26,
+        air: 0.24,
+        breath: 0.028,
+        cathedral: false,
+        delayTime: 0.34,
+        delayFb: 0.24,
+        delayWet: 0.2,
+        singers: [
+          { harm: 1, detune: -9, amp: 0.11, vibratoHz: 4.72, vibratoCents: 8, body: true },
+          { harm: 1, detune: 7, amp: 0.104, vibratoHz: 5.05, vibratoCents: 7, body: false },
+          { harm: 1, detune: 14, amp: 0.088, vibratoHz: 5.38, vibratoCents: 8, body: false },
+          { harm: 1.5, detune: -6, amp: 0.082, vibratoHz: 4.88, vibratoCents: 7, body: true },
+          { harm: 1.5, detune: 8, amp: 0.076, vibratoHz: 5.22, vibratoCents: 8, body: false },
+          { harm: 2, detune: -4, amp: 0.06, vibratoHz: 5.46, vibratoCents: 9, body: false },
+          { harm: 2, detune: 10, amp: 0.054, vibratoHz: 4.96, vibratoCents: 8, body: false },
+        ],
+      };
+    }
+    if (voice === "largeChoir") {
+      return {
+        vocal: true,
+        kind: "largeChoir",
+        attack: 0.28,
+        formantMakeup: 2.7,
+        outGain: 1.35,
+        body: 0.28,
+        air: 0.3,
+        breath: 0.018,
+        cathedral: true,
+        delayTime: 0.46,
+        delayFb: 0.32,
+        delayWet: 0.26,
+        singers: [
+          { harm: 0.5, detune: -7, amp: 0.13, vibratoHz: 4.18, vibratoCents: 7, body: true },
+          { harm: 0.5, detune: 6, amp: 0.112, vibratoHz: 4.42, vibratoCents: 6, body: false },
+          { harm: 1, detune: -8, amp: 0.1, vibratoHz: 4.66, vibratoCents: 8, body: true },
+          { harm: 1, detune: 5, amp: 0.094, vibratoHz: 5.02, vibratoCents: 8, body: false },
+          { harm: "third", detune: 3, amp: 0.086, vibratoHz: 5.24, vibratoCents: 9, body: true },
+          { harm: 1.5, detune: -4, amp: 0.082, vibratoHz: 4.84, vibratoCents: 8, body: false },
+          { harm: 2, detune: -6, amp: 0.066, vibratoHz: 5.36, vibratoCents: 11, body: true },
+          { harm: 2, detune: 9, amp: 0.058, vibratoHz: 5.58, vibratoCents: 12, body: false },
+          { harm: 3, detune: 4, amp: 0.032, vibratoHz: 5.72, vibratoCents: 10, body: false },
+        ],
+      };
+    }
+    if (voice === "wind" || voice === "ocean") {
+      return { nature: true, kind: voice, attack: voice === "ocean" ? 0.22 : 0.18 };
+    }
     return { waves: [["sine", 0, 0.26], ["sine", 6, 0.12], ["sine", -5, 0.1]], harmonics: [[1, 0.28], [2, 0.16], [3, 0.09], [4, 0.06], [8, 0.03]], sub: 0.1, attack: 0.08, formant: false, acid: false };
   }
 
-  function createAmbientVoice(ctx, dest, voiceId) {
+  function startLoopingNoise(ctx, buffer, startAt) {
+    const src = ctx.createBufferSource();
+    src.buffer = buffer;
+    src.loop = true;
+    src.start(startAt);
+    return src;
+  }
+
+  function createVocalAmbientVoice(ctx, dest, voiceId, spec, scale) {
+    const mix = ctx.createGain();
+    mix.gain.value = 1;
+    const left = ctx.createGain();
+    const right = ctx.createGain();
+    left.gain.value = 1;
+    right.gain.value = 1;
+    const merger = ctx.createChannelMerger(2);
+    left.connect(merger, 0, 0);
+    right.connect(merger, 0, 1);
+    merger.connect(mix);
+    const oscs = [];
+    const extras = [];
+    const startAt = ctx.currentTime || 0;
+    const thirdRatio = Math.pow(2, Ambient.choirThirdSemitones(scale) / 12);
+    const rootFreq = 130.8128;
+    let oscIndex = 0;
+
+    function addVibrato(osc, rate, depthCents) {
+      const lfo = ctx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = rate;
+      const depth = ctx.createGain();
+      depth.gain.value = depthCents;
+      lfo.connect(depth);
+      depth.connect(osc.detune);
+      lfo.start(startAt);
+      extras.push(lfo);
+    }
+
+    spec.singers.forEach((singer) => {
+      const harm = singer.harm === "third" ? thirdRatio : singer.harm;
+      const role = singer.harm === "third" ? "third" : "tone";
+      const osc = ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.value = rootFreq * harm;
+      osc.detune.value = singer.detune || 0;
+      const g = ctx.createGain();
+      g.gain.value = singer.amp;
+      osc.connect(g);
+      g.connect(oscIndex % 2 === 0 ? left : right);
+      osc.start(startAt);
+      oscs.push({ osc, g, harm, baseDetune: singer.detune || 0, role });
+      addVibrato(osc, singer.vibratoHz, singer.vibratoCents);
+      oscIndex += 1;
+      if (singer.body) {
+        const body = ctx.createOscillator();
+        body.type = "triangle";
+        body.frequency.value = rootFreq * harm;
+        body.detune.value = (singer.detune || 0) + 5;
+        const bg = ctx.createGain();
+        bg.gain.value = singer.amp * 0.4;
+        body.connect(bg);
+        bg.connect(oscIndex % 2 === 0 ? left : right);
+        body.start(startAt);
+        oscs.push({ osc: body, g: bg, harm, baseDetune: (singer.detune || 0) + 5, role });
+        addVibrato(body, singer.vibratoHz * 0.97, singer.vibratoCents * 0.82);
+        oscIndex += 1;
+      }
+    });
+
+    if (spec.breath) {
+      const breath = startLoopingNoise(ctx, makeNoise(ctx), startAt);
+      const bp = ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.value = 2750;
+      bp.Q.value = 0.72;
+      const ng = ctx.createGain();
+      ng.gain.value = spec.breath;
+      breath.connect(bp);
+      bp.connect(ng);
+      ng.connect(mix);
+      extras.push(breath);
+    }
+
+    const vowel = Ambient.vowelFormants(0.5);
+    const formantA = ctx.createBiquadFilter();
+    formantA.type = "bandpass";
+    formantA.frequency.value = vowel.f1;
+    formantA.Q.value = vowel.q1;
+    const formantB = ctx.createBiquadFilter();
+    formantB.type = "bandpass";
+    formantB.frequency.value = vowel.f2;
+    formantB.Q.value = vowel.q2;
+    const formantC = ctx.createBiquadFilter();
+    formantC.type = "bandpass";
+    formantC.frequency.value = vowel.f3;
+    formantC.Q.value = vowel.q3;
+    const formantMix = ctx.createGain();
+    formantMix.gain.value = spec.formantMakeup;
+    const gA = ctx.createGain();
+    gA.gain.value = 0.86;
+    const gB = ctx.createGain();
+    gB.gain.value = 0.62;
+    const gC = ctx.createGain();
+    gC.gain.value = spec.air;
+    mix.connect(formantA);
+    mix.connect(formantB);
+    mix.connect(formantC);
+    formantA.connect(gA);
+    formantB.connect(gB);
+    formantC.connect(gC);
+    gA.connect(formantMix);
+    gB.connect(formantMix);
+    gC.connect(formantMix);
+    const bodyFilter = ctx.createBiquadFilter();
+    bodyFilter.type = "lowpass";
+    bodyFilter.frequency.value = 980;
+    bodyFilter.Q.value = 0.7;
+    const bodyGain = ctx.createGain();
+    bodyGain.gain.value = spec.body;
+    mix.connect(bodyFilter);
+    bodyFilter.connect(bodyGain);
+    bodyGain.connect(formantMix);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 1400;
+    filter.Q.value = 0.9;
+    formantMix.connect(filter);
+
+    const chorus = ctx.createDelay(0.05);
+    chorus.delayTime.value = 0.02;
+    const chorusLfo = ctx.createOscillator();
+    chorusLfo.type = "sine";
+    chorusLfo.frequency.value = 0.23;
+    const chorusDepth = ctx.createGain();
+    chorusDepth.gain.value = 0.0052;
+    chorusLfo.connect(chorusDepth);
+    chorusDepth.connect(chorus.delayTime);
+    chorusLfo.start(startAt);
+    const dry = ctx.createGain();
+    dry.gain.value = 0.8;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.32;
+    const chorusOut = ctx.createGain();
+    filter.connect(dry);
+    filter.connect(chorus);
+    chorus.connect(wet);
+    dry.connect(chorusOut);
+    wet.connect(chorusOut);
+
+    const delay = ctx.createDelay(1.4);
+    delay.delayTime.value = spec.delayTime;
+    const delayFb = ctx.createGain();
+    delayFb.gain.value = spec.delayFb;
+    const delayWet = ctx.createGain();
+    delayWet.gain.value = spec.delayWet;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = "lowpass";
+    delayFilter.frequency.value = 3200;
+    chorusOut.connect(delay);
+    delay.connect(delayFilter);
+    delayFilter.connect(delayFb);
+    delayFb.connect(delay);
+    delayFilter.connect(delayWet);
+
+    let tail = chorusOut;
+    if (spec.cathedral) {
+      const cathedral = ctx.createConvolver();
+      cathedral.buffer = makeImpulse(ctx, 4.4, 1.55);
+      const cathDry = ctx.createGain();
+      cathDry.gain.value = 0.58;
+      const cathWet = ctx.createGain();
+      cathWet.gain.value = 0.62;
+      const cathOut = ctx.createGain();
+      chorusOut.connect(cathDry);
+      chorusOut.connect(cathedral);
+      cathedral.connect(cathWet);
+      cathDry.connect(cathOut);
+      cathWet.connect(cathOut);
+      tail = cathOut;
+    }
+
+    const pulse = ctx.createGain();
+    pulse.gain.value = 1;
+    const env = ctx.createGain();
+    env.gain.value = 0.0001;
+    tail.connect(pulse);
+    delayWet.connect(pulse);
+    pulse.connect(env);
+    const outGain = ctx.createGain();
+    outGain.gain.value = spec.outGain || 1;
+    env.connect(outGain);
+    outGain.connect(dest);
+
+    return {
+      voiceId,
+      oscs,
+      extras,
+      mix,
+      filter,
+      formantA,
+      formantB,
+      formantC,
+      chorus,
+      chorusLfo,
+      delay,
+      delayFb,
+      pulse,
+      env,
+      spec,
+      vocal: true,
+      started: true,
+    };
+  }
+
+  function createNatureAmbientVoice(ctx, dest, voiceId, spec) {
+    const startAt = ctx.currentTime || 0;
+    const extras = [];
+    const mix = ctx.createGain();
+    mix.gain.value = 1;
+    const pink = makePinkNoise(ctx, 2.4);
+    const brown = makeBrownNoise(ctx, 2.4);
+    const white = makeNoise(ctx);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 2400;
+    filter.Q.value = 0.7;
+
+    let windA = null;
+    let windB = null;
+    let leafGain = null;
+    let leafFilter = null;
+    let woodlandGain = null;
+    let oceanRumble = null;
+    let oceanWash = null;
+    let oceanFoam = null;
+    let rumbleGain = null;
+    let washGain = null;
+    let foamGain = null;
+
+    if (voiceId === "wind") {
+      const brownSrc = startLoopingNoise(ctx, brown, startAt);
+      const pinkSrc = startLoopingNoise(ctx, pink, startAt);
+      const whiteSrc = startLoopingNoise(ctx, white, startAt);
+      extras.push(brownSrc, pinkSrc, whiteSrc);
+
+      windA = ctx.createBiquadFilter();
+      windA.type = "bandpass";
+      windA.frequency.value = 420;
+      windA.Q.value = 2.6;
+      windB = ctx.createBiquadFilter();
+      windB.type = "bandpass";
+      windB.frequency.value = 980;
+      windB.Q.value = 3.1;
+      woodlandGain = ctx.createGain();
+      woodlandGain.gain.value = 0.55;
+      const windMix = ctx.createGain();
+      brownSrc.connect(windA);
+      pinkSrc.connect(windB);
+      windA.connect(woodlandGain);
+      windB.connect(woodlandGain);
+      woodlandGain.connect(windMix);
+
+      leafFilter = ctx.createBiquadFilter();
+      leafFilter.type = "highpass";
+      leafFilter.frequency.value = 3200;
+      leafFilter.Q.value = 0.7;
+      const leafBand = ctx.createBiquadFilter();
+      leafBand.type = "bandpass";
+      leafBand.frequency.value = 5400;
+      leafBand.Q.value = 0.85;
+      leafGain = ctx.createGain();
+      leafGain.gain.value = 0.12;
+      whiteSrc.connect(leafFilter);
+      leafFilter.connect(leafBand);
+      leafBand.connect(leafGain);
+      leafGain.connect(windMix);
+      windMix.connect(mix);
+
+      const sweepA = ctx.createOscillator();
+      sweepA.type = "sine";
+      sweepA.frequency.value = 0.07;
+      const sweepADepth = ctx.createGain();
+      sweepADepth.gain.value = 70;
+      sweepA.connect(sweepADepth);
+      sweepADepth.connect(windA.frequency);
+      sweepA.start(startAt);
+      const sweepB = ctx.createOscillator();
+      sweepB.type = "sine";
+      sweepB.frequency.value = 0.11;
+      const sweepBDepth = ctx.createGain();
+      sweepBDepth.gain.value = 110;
+      sweepB.connect(sweepBDepth);
+      sweepBDepth.connect(windB.frequency);
+      sweepB.start(startAt);
+      extras.push(sweepA, sweepB);
+    } else {
+      const brownSrc = startLoopingNoise(ctx, brown, startAt);
+      const pinkSrc = startLoopingNoise(ctx, pink, startAt);
+      const whiteSrc = startLoopingNoise(ctx, white, startAt);
+      extras.push(brownSrc, pinkSrc, whiteSrc);
+
+      oceanRumble = ctx.createBiquadFilter();
+      oceanRumble.type = "lowpass";
+      oceanRumble.frequency.value = 220;
+      oceanRumble.Q.value = 0.8;
+      rumbleGain = ctx.createGain();
+      rumbleGain.gain.value = 0.7;
+      brownSrc.connect(oceanRumble);
+      oceanRumble.connect(rumbleGain);
+      rumbleGain.connect(mix);
+
+      oceanWash = ctx.createBiquadFilter();
+      oceanWash.type = "bandpass";
+      oceanWash.frequency.value = 420;
+      oceanWash.Q.value = 0.7;
+      washGain = ctx.createGain();
+      washGain.gain.value = 0.38;
+      pinkSrc.connect(oceanWash);
+      oceanWash.connect(washGain);
+      washGain.connect(mix);
+
+      oceanFoam = ctx.createBiquadFilter();
+      oceanFoam.type = "highpass";
+      oceanFoam.frequency.value = 2400;
+      oceanFoam.Q.value = 0.65;
+      const foamBand = ctx.createBiquadFilter();
+      foamBand.type = "bandpass";
+      foamBand.frequency.value = 4200;
+      foamBand.Q.value = 0.7;
+      foamGain = ctx.createGain();
+      foamGain.gain.value = 0.16;
+      whiteSrc.connect(oceanFoam);
+      oceanFoam.connect(foamBand);
+      foamBand.connect(foamGain);
+      foamGain.connect(mix);
+
+      const roll = ctx.createOscillator();
+      roll.type = "sine";
+      roll.frequency.value = 0.08;
+      const rollDepth = ctx.createGain();
+      rollDepth.gain.value = 0.03;
+      roll.connect(rollDepth);
+      rollDepth.connect(rumbleGain.gain);
+      roll.start(startAt);
+      extras.push(roll);
+    }
+
+    mix.connect(filter);
+    const delay = ctx.createDelay(1.2);
+    delay.delayTime.value = voiceId === "ocean" ? 0.28 : 0.19;
+    const delayFb = ctx.createGain();
+    delayFb.gain.value = voiceId === "ocean" ? 0.22 : 0.16;
+    const delayWet = ctx.createGain();
+    delayWet.gain.value = voiceId === "ocean" ? 0.2 : 0.14;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = "lowpass";
+    delayFilter.frequency.value = voiceId === "ocean" ? 1800 : 3600;
+    filter.connect(delay);
+    delay.connect(delayFilter);
+    delayFilter.connect(delayFb);
+    delayFb.connect(delay);
+    delayFilter.connect(delayWet);
+
+    const pulse = ctx.createGain();
+    pulse.gain.value = 1;
+    const env = ctx.createGain();
+    env.gain.value = 0.0001;
+    filter.connect(pulse);
+    delayWet.connect(pulse);
+    pulse.connect(env);
+    env.connect(dest);
+
+    return {
+      voiceId,
+      oscs: [],
+      extras,
+      mix,
+      filter,
+      delay,
+      delayFb,
+      pulse,
+      env,
+      spec,
+      nature: true,
+      windA,
+      windB,
+      leafGain,
+      leafFilter,
+      woodlandGain,
+      oceanRumble,
+      oceanWash,
+      oceanFoam,
+      rumbleGain,
+      washGain,
+      foamGain,
+      started: true,
+    };
+  }
+
+  function createAmbientVoice(ctx, dest, voiceId, scale) {
     const spec = ambientVoiceSpec(voiceId);
+    if (spec.vocal) return createVocalAmbientVoice(ctx, dest, voiceId, spec, scale);
+    if (spec.nature) return createNatureAmbientVoice(ctx, dest, voiceId, spec);
     const mix = ctx.createGain();
     mix.gain.value = 1;
     const left = ctx.createGain();
@@ -1026,24 +1543,96 @@
     (nodes.oscs || []).forEach((item) => {
       try { item.osc.stop(t + 0.05); } catch (e) {}
     });
-    try { nodes.chorusLfo.stop(t + 0.05); } catch (e) {}
+    (nodes.extras || []).forEach((node) => {
+      try { node.stop(t + 0.05); } catch (e) {}
+    });
+    try { if (nodes.chorusLfo) nodes.chorusLfo.stop(t + 0.05); } catch (e) {}
   }
 
-  function applyAmbientTone(nodes, freq, filter, time, glide) {
+  function applyChoirHarmonics(nodes, scale) {
+    if (!nodes || !nodes.vocal) return;
+    const third = Math.pow(2, Ambient.choirThirdSemitones(scale) / 12);
+    (nodes.oscs || []).forEach((item) => {
+      if (item.role === "third") item.harm = third;
+    });
+  }
+
+  function applyVocalFormants(nodes, x, time, ramp) {
+    if (!nodes || !nodes.formantA) return;
+    if (nodes.vocal) {
+      const vowel = Ambient.vowelFormants(x);
+      if (ramp) {
+        nodes.formantA.frequency.linearRampToValueAtTime(vowel.f1, time);
+        nodes.formantB.frequency.linearRampToValueAtTime(vowel.f2, time);
+        if (nodes.formantC) nodes.formantC.frequency.linearRampToValueAtTime(vowel.f3, time);
+        nodes.formantA.Q.linearRampToValueAtTime(vowel.q1, time);
+        nodes.formantB.Q.linearRampToValueAtTime(vowel.q2, time);
+        if (nodes.formantC) nodes.formantC.Q.linearRampToValueAtTime(vowel.q3, time);
+      } else {
+        nodes.formantA.frequency.setTargetAtTime(vowel.f1, time, 0.06);
+        nodes.formantB.frequency.setTargetAtTime(vowel.f2, time, 0.06);
+        if (nodes.formantC) nodes.formantC.frequency.setTargetAtTime(vowel.f3, time, 0.06);
+        nodes.formantA.Q.setTargetAtTime(vowel.q1, time, 0.07);
+        nodes.formantB.Q.setTargetAtTime(vowel.q2, time, 0.07);
+        if (nodes.formantC) nodes.formantC.Q.setTargetAtTime(vowel.q3, time, 0.07);
+      }
+      return;
+    }
+    const vowel = 0.35 + x * 0.65;
+    if (ramp) {
+      nodes.formantA.frequency.linearRampToValueAtTime(520 + vowel * 280, time);
+      nodes.formantB.frequency.linearRampToValueAtTime(980 + vowel * 420, time);
+    } else {
+      nodes.formantA.frequency.setTargetAtTime(520 + vowel * 280, time, 0.06);
+      nodes.formantB.frequency.setTargetAtTime(980 + vowel * 420, time, 0.06);
+    }
+  }
+
+  function applyNatureTone(nodes, x, y, time, ramp) {
+    if (!nodes || !nodes.nature) return;
+    const tone = Ambient.natureTone(x, y, nodes.voiceId);
+    const set = (param, value) => {
+      if (!param) return;
+      if (ramp) param.linearRampToValueAtTime(value, time);
+      else param.setTargetAtTime(value, time, 0.05);
+    };
+    if (nodes.voiceId === "wind") {
+      set(nodes.windA && nodes.windA.frequency, tone.gustA);
+      set(nodes.windB && nodes.windB.frequency, tone.gustB);
+      set(nodes.woodlandGain && nodes.woodlandGain.gain, tone.woodland * 1.55);
+      set(nodes.leafGain && nodes.leafGain.gain, tone.leaf * 1.25);
+      set(nodes.leafFilter && nodes.leafFilter.frequency, tone.leafCut);
+      set(nodes.filter.frequency, 900 + tone.shimmer * 42 + tone.intensity * 800);
+    } else {
+      set(nodes.rumbleGain && nodes.rumbleGain.gain, tone.rumble * 0.82);
+      set(nodes.washGain && nodes.washGain.gain, tone.intensity * 0.5);
+      set(nodes.foamGain && nodes.foamGain.gain, tone.foam * 0.56);
+      set(nodes.oceanRumble && nodes.oceanRumble.frequency, tone.rumbleCut);
+      set(nodes.oceanWash && nodes.oceanWash.frequency, tone.washCut);
+      set(nodes.oceanFoam && nodes.oceanFoam.frequency, tone.foamCut);
+      set(nodes.filter.frequency, 700 + tone.shimmer * 48 + tone.intensity * 600);
+    }
+  }
+
+  function applyAmbientTone(nodes, freq, filter, time, glide, extras) {
     if (!nodes) return;
     const t = time;
     const tau = glide ? 0.045 : 0.03;
+    const scale = extras && extras.scale;
+    const x = extras && extras.x != null ? extras.x : (filter && filter.shimmer != null ? filter.shimmer / 100 : 0.5);
+    const y = extras && extras.y != null ? extras.y : 0.5;
+    if (nodes.nature) {
+      applyNatureTone(nodes, x, y, t, false);
+      return;
+    }
+    applyChoirHarmonics(nodes, scale);
     nodes.oscs.forEach((item) => {
       const harm = item.harm || 1;
       item.osc.frequency.setTargetAtTime(Math.max(20, freq * harm), t, tau);
     });
     nodes.filter.frequency.setTargetAtTime(filter.cutoff, t, 0.04);
     nodes.filter.Q.setTargetAtTime(filter.q, t, 0.05);
-    if (nodes.formantA) {
-      const vowel = 0.35 + (filter.shimmer / 100) * 0.65;
-      nodes.formantA.frequency.setTargetAtTime(520 + vowel * 280, t, 0.06);
-      nodes.formantB.frequency.setTargetAtTime(980 + vowel * 420, t, 0.06);
-    }
+    applyVocalFormants(nodes, x, t, false);
   }
 
   function scheduleAmbientCurve(nodes, curve, loopDur, durationSec, state, scale, startTime) {
@@ -1051,6 +1640,15 @@
     const step = 0.02;
     const t0 = startTime || 0;
     const first = Ambient.sampleCurve(curve, 0, loopDur);
+    if (nodes.nature) {
+      applyNatureTone(nodes, first.x, first.y, t0, false);
+      for (let t = step; t <= durationSec + 0.0001; t += step) {
+        const pt = Ambient.sampleCurve(curve, t % loopDur, loopDur);
+        applyNatureTone(nodes, pt.x, pt.y, t0 + t, true);
+      }
+      return;
+    }
+    applyChoirHarmonics(nodes, scale);
     const firstMidi = Ambient.mappedMidi(first.y, state, scale);
     const firstFreq = Ambient.midiToFreq(firstMidi);
     const firstFilt = Ambient.xToFilter(first.x, first.y, state.voice);
@@ -1059,6 +1657,7 @@
     });
     nodes.filter.frequency.setValueAtTime(firstFilt.cutoff, t0);
     nodes.filter.Q.setValueAtTime(firstFilt.q, t0);
+    applyVocalFormants(nodes, first.x, t0, false);
     for (let t = step; t <= durationSec + 0.0001; t += step) {
       const pt = Ambient.sampleCurve(curve, t % loopDur, loopDur);
       const midi = Ambient.mappedMidi(pt.y, state, scale);
@@ -1070,11 +1669,7 @@
       });
       nodes.filter.frequency.linearRampToValueAtTime(filt.cutoff, when);
       nodes.filter.Q.linearRampToValueAtTime(filt.q, when);
-      if (nodes.formantA) {
-        const vowel = 0.35 + (filt.shimmer / 100) * 0.65;
-        nodes.formantA.frequency.linearRampToValueAtTime(520 + vowel * 280, when);
-        nodes.formantB.frequency.linearRampToValueAtTime(980 + vowel * 420, when);
-      }
+      applyVocalFormants(nodes, pt.x, when, true);
     }
   }
 
@@ -2173,7 +2768,21 @@
       const midi = Ambient.mappedMidi(y, this.ambient, this.currentAmbientScale());
       const freq = Ambient.midiToFreq(midi);
       const filter = Ambient.xToFilter(x, y, this.ambient.voice);
-      return { midi, freq, filter, note: Ambient.noteName(midi) };
+      const nature = Ambient.isNatureVoice(this.ambient.voice) ? Ambient.natureTone(x, y, this.ambient.voice) : null;
+      const vowel = Ambient.isVocalChoirVoice(this.ambient.voice) ? Ambient.vowelFormants(x) : null;
+      return {
+        midi,
+        freq,
+        filter,
+        note: Ambient.noteName(midi),
+        nature,
+        vowel,
+        readout: nature
+          ? nature.label
+          : vowel
+            ? Ambient.noteName(midi) + " · " + vowel.vowel + " · Morph " + vowel.morph + "%"
+            : Ambient.noteName(midi) + " · " + freq.toFixed(1) + " Hz · Shimmer " + filter.shimmer + "%",
+      };
     }
 
     resetAmbientWave(clearCurve) {
@@ -2257,7 +2866,7 @@
         this.stopAmbientVoice(true);
       }
       if (!this.ambientNodes) {
-        this.ambientNodes = createAmbientVoice(this.ctx, nodes.input, this.ambient.voice);
+        this.ambientNodes = createAmbientVoice(this.ctx, nodes.input, this.ambient.voice, this.currentAmbientScale());
         const now = this.ctx.currentTime;
         this.ambientNodes.env.gain.cancelScheduledValues(now);
         this.ambientNodes.env.gain.setValueAtTime(0.0001, now);
@@ -2299,7 +2908,11 @@
       this.ambient.y = Math.max(0, Math.min(1, y));
       if (this.ambientNodes && this.ctx) {
         const tone = this.ambientToneFromXY(this.ambient.x, this.ambient.y);
-        applyAmbientTone(this.ambientNodes, tone.freq, tone.filter, this.ctx.currentTime, true);
+        applyAmbientTone(this.ambientNodes, tone.freq, tone.filter, this.ctx.currentTime, true, {
+          scale: this.currentAmbientScale(),
+          x: this.ambient.x,
+          y: this.ambient.y,
+        });
       }
       if (record && this.ambientRecording) {
         const t = Math.max(0, this.elapsed() - this.ambientRecordStart);
@@ -2414,9 +3027,9 @@
     renderAmbientWaveOffline(ctx, dest, durationSec) {
       const state = this.ambient;
       if (!state.curve || !state.curve.length) return;
-      const voice = createAmbientVoice(ctx, dest, state.voice);
-      const loopDur = Ambient.loopDurationSec(state.loopBars, this.masterBpm);
       const scale = this.currentAmbientScale();
+      const voice = createAmbientVoice(ctx, dest, state.voice, scale);
+      const loopDur = Ambient.loopDurationSec(state.loopBars, this.masterBpm);
       voice.env.gain.setValueAtTime(0.0001, 0);
       voice.env.gain.linearRampToValueAtTime(0.9, 0.08);
       scheduleAmbientCurve(voice, state.curve, loopDur, durationSec, state, scale, 0.02);
@@ -2544,6 +3157,36 @@
       return {
         peak,
         rms: Math.sqrt(sumSq / Math.max(1, count)),
+      };
+    }
+
+    async measureAmbientVoice(voiceId, x, y) {
+      const sampleRate = 44100;
+      const duration = 1.35;
+      const offline = new OfflineAudioContext(2, Math.floor(sampleRate * duration), sampleRate);
+      const dest = offline.createGain();
+      dest.gain.value = 1;
+      dest.connect(offline.destination);
+      const voice = voiceId || this.ambient.voice;
+      const xx = x == null ? 0.5 : x;
+      const yy = y == null ? 0.5 : y;
+      const scale = this.currentAmbientScale();
+      const nodes = createAmbientVoice(offline, dest, voice, scale);
+      nodes.env.gain.setValueAtTime(0.0001, 0);
+      nodes.env.gain.linearRampToValueAtTime(0.9, 0.08);
+      const midi = Ambient.mappedMidi(yy, { rootMidi: this.ambient.rootMidi, range: this.ambient.range, glide: this.ambient.glide }, scale);
+      const freq = Ambient.midiToFreq(midi);
+      const filter = Ambient.xToFilter(xx, yy, voice);
+      applyAmbientTone(nodes, freq, filter, 0.02, false, { scale, x: xx, y: yy });
+      stopAmbientVoiceNodes(nodes, duration);
+      const rendered = await offline.startRendering();
+      const stats = this.bufferStats(rendered);
+      return {
+        voice,
+        peak: stats.peak,
+        rms: stats.rms,
+        duration,
+        sampleRate,
       };
     }
 
@@ -2720,5 +3363,5 @@
   }
 
   global.MixerEngine = MixerEngine;
-  global.StudioAudio = { dbFromGain, midiToFreq, makeDistortionCurve, distortionMakeup };
+  global.StudioAudio = { dbFromGain, midiToFreq, makeDistortionCurve, distortionMakeup, createAmbientVoice, applyAmbientTone, stopAmbientVoiceNodes };
 })(window);

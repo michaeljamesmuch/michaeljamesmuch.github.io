@@ -1232,7 +1232,9 @@
   });
   els.scaleSelect.addEventListener("change", () => {
     engine.sequencer.scale = els.scaleSelect.value;
+    engine.applyAmbientXY(engine.ambient.x, engine.ambient.y, false);
     renderSequencer();
+    drawAmbientPad();
   });
   els.voiceSelect.addEventListener("change", () => {
     engine.setInstrumentVoice("melody", els.voiceSelect.value);
@@ -1460,7 +1462,7 @@
     }
 
     const tone = engine.ambientToneFromXY(engine.ambient.x, engine.ambient.y);
-    els.ambientReadout.textContent = tone.note + " · " + tone.freq.toFixed(1) + " Hz · Shimmer " + tone.filter.shimmer + "%";
+    els.ambientReadout.textContent = tone.readout;
   }
 
   function updateAmbientChrome() {
@@ -1639,6 +1641,7 @@
     setTrackBpm,
     exportWav: (sec) => engine.renderWav(sec || engine.exportDuration),
     measureDrumVoice: (kind, vel) => engine.measureDrumVoice(kind, vel),
+    measureAmbientVoice: (voice, x, y) => engine.measureAmbientVoice(voice, x, y),
     getLevels: () => ({ master: engine.masterLevel, tracks: { ...engine.levels }, playing: engine.playing }),
     snapshot: () => engine.snapshot(),
     analyzeSynthetic: (kind, mode) => {
