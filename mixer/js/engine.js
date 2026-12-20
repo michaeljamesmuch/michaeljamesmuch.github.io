@@ -23,6 +23,7 @@
     tiedNoteRuns,
     voiceName,
   } = global.StudioPatterns;
+  const Ambient = global.StudioAmbient;
 
   function midiToFreq(m) {
     return 440 * Math.pow(2, (m - 69) / 12);
@@ -849,6 +850,246 @@
     };
   }
 
+  function ambientVoiceSpec(voice) {
+    if (voice === "analog") {
+      return { waves: [["sawtooth", 0, 0.28], ["sawtooth", 9, 0.24], ["square", -7, 0.08]], sub: 0.12, attack: 0.05, formant: false, acid: false };
+    }
+    if (voice === "pad") {
+      return { waves: [["sawtooth", -11, 0.2], ["sawtooth", 12, 0.2], ["triangle", 0, 0.16]], sub: 0.1, attack: 0.18, formant: false, acid: false };
+    }
+    if (voice === "strings") {
+      return { waves: [["sawtooth", -8, 0.18], ["sawtooth", 7, 0.18], ["sawtooth", 0, 0.12]], sub: 0.08, attack: 0.28, formant: false, acid: false };
+    }
+    if (voice === "choir") {
+      return { waves: [["sawtooth", -6, 0.16], ["sawtooth", 8, 0.16], ["triangle", 0, 0.12]], sub: 0.06, attack: 0.22, formant: true, acid: false };
+    }
+    if (voice === "goa") {
+      return { waves: [["sawtooth", -5, 0.3], ["sawtooth", 6, 0.28], ["square", 0, 0.07]], sub: 0.16, attack: 0.03, formant: false, acid: true };
+    }
+    return { waves: [["sine", 0, 0.26], ["sine", 6, 0.12], ["sine", -5, 0.1]], harmonics: [[1, 0.28], [2, 0.16], [3, 0.09], [4, 0.06], [8, 0.03]], sub: 0.1, attack: 0.08, formant: false, acid: false };
+  }
+
+  function createAmbientVoice(ctx, dest, voiceId) {
+    const spec = ambientVoiceSpec(voiceId);
+    const mix = ctx.createGain();
+    mix.gain.value = 1;
+    const left = ctx.createGain();
+    const right = ctx.createGain();
+    left.gain.value = 1;
+    right.gain.value = 1;
+    const merger = ctx.createChannelMerger(2);
+    left.connect(merger, 0, 0);
+    right.connect(merger, 0, 1);
+    merger.connect(mix);
+    const oscs = [];
+    const startAt = ctx.currentTime || 0;
+    let oscIndex = 0;
+
+    function addOsc(type, freq, detune, amp) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      const g = ctx.createGain();
+      g.gain.value = amp;
+      osc.connect(g);
+      g.connect(oscIndex % 2 === 0 ? left : right);
+      osc.start(startAt);
+      oscs.push({ osc, g, harm: 1, baseDetune: detune });
+      oscIndex += 1;
+      return osc;
+    }
+
+    const rootFreq = 130.8128;
+    if (spec.harmonics) {
+      spec.harmonics.forEach(([harm, amp], idx) => {
+        const osc = addOsc("sine", rootFreq * harm, idx % 2 ? 5 : -4, amp);
+        oscs[oscs.length - 1].harm = harm;
+      });
+    } else {
+      spec.waves.forEach(([type, detune, amp]) => addOsc(type, rootFreq, detune, amp));
+    }
+    if (spec.sub) {
+      const sub = addOsc("sine", rootFreq * 0.5, 0, spec.sub);
+      oscs[oscs.length - 1].harm = 0.5;
+    }
+
+    let head = mix;
+    let formantA = null;
+    let formantB = null;
+    let formantMix = null;
+    if (spec.formant) {
+      formantA = ctx.createBiquadFilter();
+      formantA.type = "bandpass";
+      formantA.frequency.value = 720;
+      formantA.Q.value = 3.4;
+      formantB = ctx.createBiquadFilter();
+      formantB.type = "bandpass";
+      formantB.frequency.value = 1180;
+      formantB.Q.value = 4.1;
+      const air = ctx.createBiquadFilter();
+      air.type = "bandpass";
+      air.frequency.value = 2600;
+      air.Q.value = 2.2;
+      formantMix = ctx.createGain();
+      formantMix.gain.value = 1;
+      const gA = ctx.createGain();
+      gA.gain.value = 0.72;
+      const gB = ctx.createGain();
+      gB.gain.value = 0.48;
+      const gAir = ctx.createGain();
+      gAir.gain.value = 0.16;
+      mix.connect(formantA);
+      mix.connect(formantB);
+      mix.connect(air);
+      formantA.connect(gA);
+      formantB.connect(gB);
+      air.connect(gAir);
+      gA.connect(formantMix);
+      gB.connect(formantMix);
+      gAir.connect(formantMix);
+      head = formantMix;
+    }
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = spec.acid ? 420 : 780;
+    filter.Q.value = spec.acid ? 8 : 1.4;
+    head.connect(filter);
+
+    const chorus = ctx.createDelay(0.05);
+    chorus.delayTime.value = 0.018;
+    const chorusLfo = ctx.createOscillator();
+    chorusLfo.type = "sine";
+    chorusLfo.frequency.value = spec.acid ? 0.18 : 0.27;
+    const chorusDepth = ctx.createGain();
+    chorusDepth.gain.value = 0.0045;
+    chorusLfo.connect(chorusDepth);
+    chorusDepth.connect(chorus.delayTime);
+    chorusLfo.start(startAt);
+    const dry = ctx.createGain();
+    dry.gain.value = 0.78;
+    const wet = ctx.createGain();
+    wet.gain.value = 0.34;
+    const chorusOut = ctx.createGain();
+    filter.connect(dry);
+    filter.connect(chorus);
+    chorus.connect(wet);
+    dry.connect(chorusOut);
+    wet.connect(chorusOut);
+
+    const delay = ctx.createDelay(1.2);
+    delay.delayTime.value = spec.acid ? 0.1875 : 0.375;
+    const delayFb = ctx.createGain();
+    delayFb.gain.value = spec.acid ? 0.34 : 0.27;
+    const delayWet = ctx.createGain();
+    delayWet.gain.value = spec.acid ? 0.2 : 0.24;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = "lowpass";
+    delayFilter.frequency.value = 2800;
+    chorusOut.connect(delay);
+    delay.connect(delayFilter);
+    delayFilter.connect(delayFb);
+    delayFb.connect(delay);
+    delayFilter.connect(delayWet);
+
+    const pulse = ctx.createGain();
+    pulse.gain.value = 1;
+    const env = ctx.createGain();
+    env.gain.value = 0.0001;
+    chorusOut.connect(pulse);
+    delayWet.connect(pulse);
+    pulse.connect(env);
+    env.connect(dest);
+
+    return {
+      voiceId,
+      oscs,
+      mix,
+      filter,
+      formantA,
+      formantB,
+      chorus,
+      chorusLfo,
+      delay,
+      delayFb,
+      pulse,
+      env,
+      spec,
+      started: true,
+    };
+  }
+
+  function stopAmbientVoiceNodes(nodes, when) {
+    if (!nodes) return;
+    const t = when || 0;
+    (nodes.oscs || []).forEach((item) => {
+      try { item.osc.stop(t + 0.05); } catch (e) {}
+    });
+    try { nodes.chorusLfo.stop(t + 0.05); } catch (e) {}
+  }
+
+  function applyAmbientTone(nodes, freq, filter, time, glide) {
+    if (!nodes) return;
+    const t = time;
+    const tau = glide ? 0.045 : 0.03;
+    nodes.oscs.forEach((item) => {
+      const harm = item.harm || 1;
+      item.osc.frequency.setTargetAtTime(Math.max(20, freq * harm), t, tau);
+    });
+    nodes.filter.frequency.setTargetAtTime(filter.cutoff, t, 0.04);
+    nodes.filter.Q.setTargetAtTime(filter.q, t, 0.05);
+    if (nodes.formantA) {
+      const vowel = 0.35 + (filter.shimmer / 100) * 0.65;
+      nodes.formantA.frequency.setTargetAtTime(520 + vowel * 280, t, 0.06);
+      nodes.formantB.frequency.setTargetAtTime(980 + vowel * 420, t, 0.06);
+    }
+  }
+
+  function scheduleAmbientCurve(nodes, curve, loopDur, durationSec, state, scale, startTime) {
+    if (!nodes || !curve || !curve.length) return;
+    const step = 0.02;
+    const t0 = startTime || 0;
+    const first = Ambient.sampleCurve(curve, 0, loopDur);
+    const firstMidi = Ambient.mappedMidi(first.y, state, scale);
+    const firstFreq = Ambient.midiToFreq(firstMidi);
+    const firstFilt = Ambient.xToFilter(first.x, first.y, state.voice);
+    nodes.oscs.forEach((item) => {
+      item.osc.frequency.setValueAtTime(Math.max(20, firstFreq * (item.harm || 1)), t0);
+    });
+    nodes.filter.frequency.setValueAtTime(firstFilt.cutoff, t0);
+    nodes.filter.Q.setValueAtTime(firstFilt.q, t0);
+    for (let t = step; t <= durationSec + 0.0001; t += step) {
+      const pt = Ambient.sampleCurve(curve, t % loopDur, loopDur);
+      const midi = Ambient.mappedMidi(pt.y, state, scale);
+      const freq = Ambient.midiToFreq(midi);
+      const filt = Ambient.xToFilter(pt.x, pt.y, state.voice);
+      const when = t0 + t;
+      nodes.oscs.forEach((item) => {
+        item.osc.frequency.linearRampToValueAtTime(Math.max(20, freq * (item.harm || 1)), when);
+      });
+      nodes.filter.frequency.linearRampToValueAtTime(filt.cutoff, when);
+      nodes.filter.Q.linearRampToValueAtTime(filt.q, when);
+      if (nodes.formantA) {
+        const vowel = 0.35 + (filt.shimmer / 100) * 0.65;
+        nodes.formantA.frequency.linearRampToValueAtTime(520 + vowel * 280, when);
+        nodes.formantB.frequency.linearRampToValueAtTime(980 + vowel * 420, when);
+      }
+    }
+  }
+
+  function scheduleTrancePulse(pulseGain, filter, bpm, durationSec, startTime, acid) {
+    const step = 60 / Math.max(40, bpm) / 4;
+    const t0 = startTime || 0;
+    pulseGain.gain.cancelScheduledValues(t0);
+    pulseGain.gain.setValueAtTime(0.2, t0);
+    for (let t = 0; t < durationSec; t += step) {
+      const when = t0 + t;
+      pulseGain.gain.setTargetAtTime(1, when, 0.008);
+      pulseGain.gain.setTargetAtTime(0.18, when + step * 0.42, 0.035);
+    }
+  }
+
   function cloneBuffer(ctx, buffer) {
     const copy = ctx.createBuffer(buffer.numberOfChannels, buffer.length, buffer.sampleRate);
     for (let c = 0; c < buffer.numberOfChannels; c++) {
@@ -880,7 +1121,25 @@
         t.locked = true;
         this.tracks.push(t);
       });
+      const ambientTrack = defaultTrackState({
+        id: "ambientWave",
+        name: "Ambient Wave",
+        role: "XY pad waves, recorded loops, and trance pulse",
+        color: "#d4af37",
+        sequencer: true,
+      });
+      ambientTrack.volume = 0.78;
+      ambientTrack.locked = true;
+      this.tracks.push(ambientTrack);
       this.sequencer = emptySequencer();
+      this.ambient = Ambient.defaultAmbientState();
+      this.ambientNodes = null;
+      this.ambientDragging = false;
+      this.ambientRecording = false;
+      this.ambientRecordStart = 0;
+      this.ambientRecordBuf = [];
+      this.ambientPulseNext = 0;
+      this.ambientLooping = false;
       this.syncInstrumentMixerTracks();
       this.blankActive = false;
       this.heldVoices = {};
@@ -1290,6 +1549,7 @@
         }
       });
       this.clearAllSequencer();
+      this.resetAmbientWave(true);
       this.applyMix();
     }
 
@@ -1350,6 +1610,7 @@
 
     sendAmount(id) {
       if (id === "pads" || id === "horns" || id === "seqPads" || id === "seqHorns") return 0.55;
+      if (id === "ambientWave") return 0.42;
       if (id === "keys" || id === "seqKeys" || id === "seqMelody" || String(id).indexOf("seqInst") === 0) return 0.28;
       return 0.12;
     }
@@ -1722,6 +1983,7 @@
       });
       this.scheduler();
       this.meterLoop();
+      this.syncAmbientTransport(true);
     }
 
     pause() {
@@ -1731,6 +1993,7 @@
       this.paused = true;
       this.stopScheduler();
       this.tracks.forEach((t) => this.stopFileSource(t));
+      this.syncAmbientTransport(false);
     }
 
     stop() {
@@ -1741,6 +2004,8 @@
       this.tracks.forEach((t) => this.stopFileSource(t));
       this.masterLevel = 0;
       this.tracks.forEach((t) => { this.levels[t.id] = 0; });
+      if (this.ambientRecording) this.finishAmbientRecord(true);
+      this.syncAmbientTransport(false);
     }
 
     stopScheduler() {
@@ -1870,19 +2135,297 @@
       };
       const tick = () => {
         if (this.graph) {
-          const masterNow = this.playing ? read(this.graph.analyser) : 0;
+          const ambientLive = this.ambientSounding();
+          const masterNow = this.playing || ambientLive ? read(this.graph.analyser) : 0;
           this.masterLevel = Math.max(masterNow, (this.masterLevel || 0) * 0.82);
           this.tracks.forEach((track) => {
             const nodes = this.graph.tracks[track.id];
-            const now = this.playing && nodes ? read(nodes.analyser) : 0;
+            const live = this.playing || (track.id === "ambientWave" && ambientLive);
+            const now = live && nodes ? read(nodes.analyser) : 0;
             this.levels[track.id] = Math.max(now, (this.levels[track.id] || 0) * 0.82);
           });
         }
+        this.tickAmbientWave();
         this.applyWheelFx();
         if (this.onTick) this.onTick();
         this.raf = requestAnimationFrame(tick);
       };
       if (!this.raf) tick();
+    }
+
+    ambientTrack() {
+      return this.tracks.find((t) => t.id === "ambientWave");
+    }
+
+    ambientLoopDuration() {
+      return Ambient.loopDurationSec(this.ambient.loopBars, this.masterBpm);
+    }
+
+    ambientSounding() {
+      return !!(this.ambientNodes && this.ambientNodes.env && this.ambientNodes.env.gain.value > 0.001);
+    }
+
+    currentAmbientScale() {
+      return SEQ_SCALES[this.sequencer.scale] || SEQ_SCALES.cMinor;
+    }
+
+    ambientToneFromXY(x, y) {
+      const midi = Ambient.mappedMidi(y, this.ambient, this.currentAmbientScale());
+      const freq = Ambient.midiToFreq(midi);
+      const filter = Ambient.xToFilter(x, y, this.ambient.voice);
+      return { midi, freq, filter, note: Ambient.noteName(midi) };
+    }
+
+    resetAmbientWave(clearCurve) {
+      this.ambientDragging = false;
+      this.ambientRecording = false;
+      this.ambientRecordBuf = [];
+      this.ambientLooping = false;
+      const keepVoice = this.ambient.voice;
+      const keepRoot = this.ambient.rootMidi;
+      this.ambient = Ambient.defaultAmbientState();
+      if (!clearCurve) {
+        this.ambient.voice = keepVoice;
+        this.ambient.rootMidi = keepRoot;
+      }
+      this.stopAmbientVoice(true);
+    }
+
+    restoreAmbientWave(saved) {
+      this.stopAmbientVoice(true);
+      this.ambientDragging = false;
+      this.ambientRecording = false;
+      this.ambientRecordBuf = [];
+      this.ambient = Ambient.restoreAmbientState(saved);
+      this.ambientLooping = !!(this.ambient.curve && this.ambient.curve.length);
+    }
+
+    setAmbientVoice(voice) {
+      if (Ambient.AMBIENT_VOICE_IDS.indexOf(voice) < 0) return;
+      const wasSounding = this.ambientSounding() || this.ambient.holdTone || this.ambientLooping;
+      this.ambient.voice = voice;
+      if (this.ambientNodes) {
+        this.stopAmbientVoice(true);
+        if (wasSounding) this.startAmbientVoice();
+      }
+    }
+
+    setAmbientRoot(midi) {
+      this.ambient.rootMidi = Math.max(Ambient.ROOT_MIN, Math.min(Ambient.ROOT_MAX, Math.round(Number(midi) || Ambient.DEFAULT_ROOT)));
+      this.applyAmbientXY(this.ambient.x, this.ambient.y, false);
+    }
+
+    setAmbientRange(range) {
+      if (Ambient.AMBIENT_RANGE_IDS.indexOf(range) < 0) return;
+      this.ambient.range = range;
+      this.applyAmbientXY(this.ambient.x, this.ambient.y, false);
+    }
+
+    setAmbientGlide(mode) {
+      this.ambient.glide = mode === "scale" ? "scale" : "smooth";
+      this.applyAmbientXY(this.ambient.x, this.ambient.y, false);
+    }
+
+    setAmbientHold(on) {
+      this.ambient.holdTone = !!on;
+      if (this.ambient.holdTone) this.startAmbientVoice();
+      else if (!this.ambientDragging && !this.ambientRecording && !(this.playing && this.ambientLooping)) {
+        this.stopAmbientVoice(false);
+      }
+    }
+
+    setAmbientPulse(on) {
+      this.ambient.trancePulse = !!on;
+      if (this.ambientNodes && this.ctx) {
+        const now = this.ctx.currentTime;
+        this.ambientNodes.pulse.gain.cancelScheduledValues(now);
+        if (!this.ambient.trancePulse) this.ambientNodes.pulse.gain.setTargetAtTime(1, now, 0.03);
+        this.ambientPulseNext = now;
+      }
+    }
+
+    setAmbientLoopBars(bars) {
+      const n = Number(bars);
+      this.ambient.loopBars = Ambient.AMBIENT_LOOP_BARS.indexOf(n) >= 0 ? n : 4;
+    }
+
+    async startAmbientVoice() {
+      await this.ensureContext();
+      const nodes = this.graph && this.graph.tracks.ambientWave;
+      if (!nodes) return;
+      if (this.ambientNodes && this.ambientNodes.voiceId !== this.ambient.voice) {
+        this.stopAmbientVoice(true);
+      }
+      if (!this.ambientNodes) {
+        this.ambientNodes = createAmbientVoice(this.ctx, nodes.input, this.ambient.voice);
+        const now = this.ctx.currentTime;
+        this.ambientNodes.env.gain.cancelScheduledValues(now);
+        this.ambientNodes.env.gain.setValueAtTime(0.0001, now);
+        this.ambientNodes.env.gain.setTargetAtTime(0.9, now, Math.max(0.03, this.ambientNodes.spec.attack * 0.45));
+        this.ambientPulseNext = now;
+      } else {
+        const now = this.ctx.currentTime;
+        this.ambientNodes.env.gain.cancelScheduledValues(now);
+        this.ambientNodes.env.gain.setTargetAtTime(0.9, now, 0.04);
+      }
+      this.applyAmbientXY(this.ambient.x, this.ambient.y, false);
+    }
+
+    stopAmbientVoice(immediate) {
+      if (!this.ambientNodes || !this.ctx) {
+        this.ambientNodes = null;
+        return;
+      }
+      const now = this.ctx.currentTime;
+      const nodes = this.ambientNodes;
+      try {
+        nodes.env.gain.cancelScheduledValues(now);
+        if (immediate) {
+          nodes.env.gain.setValueAtTime(0.0001, now);
+          stopAmbientVoiceNodes(nodes, now);
+          this.ambientNodes = null;
+        } else {
+          nodes.env.gain.setTargetAtTime(0.0001, now, 0.08);
+          stopAmbientVoiceNodes(nodes, now + 0.45);
+          this.ambientNodes = null;
+        }
+      } catch (e) {
+        this.ambientNodes = null;
+      }
+    }
+
+    applyAmbientXY(x, y, record) {
+      this.ambient.x = Math.max(0, Math.min(1, x));
+      this.ambient.y = Math.max(0, Math.min(1, y));
+      if (this.ambientNodes && this.ctx) {
+        const tone = this.ambientToneFromXY(this.ambient.x, this.ambient.y);
+        applyAmbientTone(this.ambientNodes, tone.freq, tone.filter, this.ctx.currentTime, true);
+      }
+      if (record && this.ambientRecording) {
+        const t = Math.max(0, this.elapsed() - this.ambientRecordStart);
+        const buf = this.ambientRecordBuf;
+        if (!buf.length || t - buf[buf.length - 1].t >= 0.012) {
+          buf.push({ t, x: this.ambient.x, y: this.ambient.y });
+        } else {
+          buf[buf.length - 1] = { t, x: this.ambient.x, y: this.ambient.y };
+        }
+      }
+    }
+
+    async beginAmbientDrag(x, y) {
+      this.ambientDragging = true;
+      await this.startAmbientVoice();
+      this.applyAmbientXY(x, y, true);
+    }
+
+    moveAmbientDrag(x, y) {
+      if (!this.ambientDragging && !this.ambient.holdTone) return;
+      if (!this.ambientDragging && this.ambient.holdTone) this.ambientDragging = true;
+      this.applyAmbientXY(x, y, true);
+    }
+
+    endAmbientDrag() {
+      this.ambientDragging = false;
+      if (this.ambientRecording) return;
+      if (this.ambient.holdTone) return;
+      if (this.playing && this.ambientLooping && this.ambient.curve.length) return;
+      this.stopAmbientVoice(false);
+    }
+
+    async startAmbientRecord() {
+      await this.ensureContext();
+      this.ambientRecording = true;
+      this.ambientLooping = false;
+      if (!this.playing) await this.play();
+      this.ambientRecordStart = this.elapsed();
+      this.ambientRecordBuf = [{ t: 0, x: this.ambient.x, y: this.ambient.y }];
+      await this.startAmbientVoice();
+    }
+
+    finishAmbientRecord(fromStop) {
+      if (!this.ambientRecording) return this.ambient.curve;
+      const loopDur = this.ambientLoopDuration();
+      this.ambient.curve = Ambient.closeCurveLoop(this.ambientRecordBuf, loopDur, this.ambient.x, this.ambient.y);
+      this.ambientRecording = false;
+      this.ambientRecordBuf = [];
+      this.ambientLooping = this.ambient.curve.length > 0;
+      if (!fromStop && !this.playing) this.play();
+      if (this.ambientLooping) this.startAmbientVoice();
+      return this.ambient.curve;
+    }
+
+    clearAmbientWave() {
+      this.ambient.curve = [];
+      this.ambientLooping = false;
+      this.ambientRecording = false;
+      this.ambientRecordBuf = [];
+      if (!this.ambientDragging && !this.ambient.holdTone) this.stopAmbientVoice(false);
+    }
+
+    ambientRecordProgress() {
+      if (!this.ambientRecording) return 0;
+      return Math.max(0, Math.min(1, (this.elapsed() - this.ambientRecordStart) / this.ambientLoopDuration()));
+    }
+
+    syncAmbientTransport(playing) {
+      if (playing && this.ambient.curve.length && !this.ambientRecording) {
+        this.ambientLooping = true;
+        this.startAmbientVoice();
+      } else if (!playing && !this.ambientDragging && !this.ambient.holdTone && !this.ambientRecording) {
+        this.ambientLooping = !!(this.ambient.curve && this.ambient.curve.length);
+        this.stopAmbientVoice(false);
+      }
+    }
+
+    tickAmbientWave() {
+      if (this.ambientRecording && this.ambientRecordProgress() >= 1) {
+        this.finishAmbientRecord(false);
+      }
+      if (this.playing && this.ambientLooping && this.ambient.curve.length && !this.ambientDragging && !this.ambientRecording) {
+        const pt = Ambient.sampleCurve(this.ambient.curve, this.elapsed() % this.ambientLoopDuration(), this.ambientLoopDuration());
+        this.applyAmbientXY(pt.x, pt.y, false);
+        if (!this.ambientNodes) this.startAmbientVoice();
+      }
+      if (this.ambientNodes && this.ambient.trancePulse && this.ctx) {
+        this.scheduleLiveTrancePulse();
+      }
+    }
+
+    scheduleLiveTrancePulse() {
+      const nodes = this.ambientNodes;
+      if (!nodes || !this.ctx) return;
+      const step = 60 / this.masterBpm / 4;
+      const now = this.ctx.currentTime;
+      if (!this.ambientPulseNext || this.ambientPulseNext < now - step) {
+        const origin = this.playing ? this.startedAt - this.pauseOffset : now;
+        const elapsed = Math.max(0, now - origin);
+        this.ambientPulseNext = origin + Math.ceil(elapsed / step) * step;
+        if (this.ambientPulseNext < now) this.ambientPulseNext += step;
+      }
+      const horizon = now + 0.14;
+      while (this.ambientPulseNext < horizon) {
+        const when = this.ambientPulseNext;
+        nodes.pulse.gain.setTargetAtTime(1, when, 0.008);
+        nodes.pulse.gain.setTargetAtTime(0.18, when + step * 0.42, 0.035);
+        this.ambientPulseNext += step;
+      }
+    }
+
+    renderAmbientWaveOffline(ctx, dest, durationSec) {
+      const state = this.ambient;
+      if (!state.curve || !state.curve.length) return;
+      const voice = createAmbientVoice(ctx, dest, state.voice);
+      const loopDur = Ambient.loopDurationSec(state.loopBars, this.masterBpm);
+      const scale = this.currentAmbientScale();
+      voice.env.gain.setValueAtTime(0.0001, 0);
+      voice.env.gain.linearRampToValueAtTime(0.9, 0.08);
+      scheduleAmbientCurve(voice, state.curve, loopDur, durationSec, state, scale, 0.02);
+      if (state.trancePulse) {
+        scheduleTrancePulse(voice.pulse, voice.filter, this.masterBpm, durationSec, 0.02, state.voice === "goa");
+      }
+      const end = Math.max(0.1, durationSec - 0.04);
+      voice.env.gain.setTargetAtTime(0.0001, end, 0.03);
+      stopAmbientVoiceNodes(voice, durationSec);
     }
 
     snapshot() {
@@ -1894,6 +2437,7 @@
         loop: this.loop,
         blankActive: this.blankActive,
         sequencer: this.cloneSequencer(),
+        ambientWave: Ambient.cloneAmbientState(this.ambient),
         modAmount: this.modAmount,
         tracks: this.tracks.map((t) => ({
           id: t.id,
@@ -1960,8 +2504,18 @@
             track.locked = true;
           }
         });
+        if (!snap.tracks.some((saved) => saved.id === "ambientWave")) {
+          const track = this.tracks.find((t) => t.id === "ambientWave");
+          if (track) {
+            track.volume = 0.78;
+            track.mute = false;
+            track.solo = false;
+            track.locked = true;
+          }
+        }
       }
       this.restoreSequencer(snap.sequencer);
+      this.restoreAmbientWave(snap.ambientWave);
       if (Array.isArray(snap.tracks)) {
         snap.tracks.forEach((saved) => {
           const track = this.tracks.find((t) => t.id === saved.id);
@@ -2079,6 +2633,10 @@
           return;
         }
 
+        if (track.id === "ambientWave") {
+          this.renderAmbientWaveOffline(offline, input, durationSec);
+          return;
+        }
         if (track.custom) return;
         if (track.source === "file") return;
         const bpm = this.effectiveBpm(track);
