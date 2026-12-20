@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Voice-to-Beat unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/voicebeat.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    const beatbox = StudioVoiceBeat.makeSyntheticTake("beatbox", { bpm: 120, steps: 16 });
+    const bb = StudioVoiceBeat.analyzeTake(beatbox.samples, {
+      sampleRate: beatbox.sampleRate,
+      bpm: 120,
+      steps: 16,
+      sensitivity: 55,
+      mode: "beatbox",
+      latencySec: beatbox.latencySec,
+    });
+    const drums = bb.hits.map((h) => h.drum);
+    const steps = bb.hits.map((h) => h.step);
+    assert("beatbox finds 4 hits", bb.hits.length === 4, JSON.stringify(bb.hits.map((h) => ({ step: h.step, drum: h.drum, t: h.time }))));
+    assert("beatbox steps 0,4,8,12", JSON.stringify(steps) === JSON.stringify([0, 4, 8, 12]), JSON.stringify(steps));
+    assert("boom classified kick", drums[0] === "kick", drums[0]);
+    assert("ba-da classified snare or tom", drums[1] === "snare" || drums[1] === "tom", drums[1]);
+    assert("ts classified hat", drums[2] === "hat", drums[2]);
+
+    const ddTake = StudioVoiceBeat.makeSyntheticTake("dotdash", { bpm: 120, steps: 16 });
+    const dd = StudioVoiceBeat.analyzeTake(ddTake.samples, {
+      sampleRate: ddTake.sampleRate,
+      bpm: 120,
+      steps: 16,
+      sensitivity: 55,
+      mode: "dotdash",
+      latencySec: ddTake.latencySec,
+    });
+    const symbols = dd.hits.map((h) => h.symbol);
+    assert("dotdash finds 6 hits", dd.hits.length === 6, JSON.stringify(dd.hits.map((h) => ({ step: h.step, symbol: h.symbol, dur: h.duration }))));
+    assert("short bursts are dots", symbols[0] === "dot" && symbols[1] === "dot" && symbols[3] === "dot" && symbols[5] === "dot", JSON.stringify(symbols));
+    assert("long bursts are dashes", symbols[2] === "dash" && symbols[4] === "dash", JSON.stringify(symbols));
+
+    const bass = StudioVoiceBeat.applyHitsToInstrument(dd.hits, {
+      instrument: "bass",
+      mode: "dotdash",
+      steps: 16,
+      overwrite: true,
+      scale: { notes: [72, 70, 67, 65, 63, 60], root: 60, fifth: 67 },
+    });
+    assert("dash writes sustained bass", bass.part[4] && bass.part[4].dur === 3 && bass.part[4].fifth, JSON.stringify(bass.part[4]));
+    assert("dot writes staccato bass", bass.part[0] && bass.part[0].dur === 1, JSON.stringify(bass.part[0]));
+
+    const failed = results.filter((r) => !r.ok);
+    document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+    document.title = failed.length ? "FAIL" : "PASS";
+  </script>
+</body>
+</html>

@@ -291,5 +291,93 @@
 
   const PRESET_ORDER = ["boomBap", "arena", "drumline", "funk", "bond"];
 
-  global.StudioPatterns = { STEPS, TRACKS, PRESETS, PRESET_ORDER };
+  const SEQ_MAX_STEPS = 32;
+  const SEQ_DRUMS = [
+    { id: "kick", name: "Kick" },
+    { id: "snare", name: "Snare" },
+    { id: "hat", name: "Hi-Hat" },
+    { id: "tom", name: "Tom/Clap" },
+  ];
+  const SEQ_SCALES = {
+    cMinor: { id: "cMinor", name: "C Minor", notes: [72, 70, 67, 65, 63, 60], root: 60, fifth: 67 },
+    cMajor: { id: "cMajor", name: "C Major", notes: [72, 69, 67, 64, 62, 60], root: 60, fifth: 67 },
+    dDorian: { id: "dDorian", name: "D Dorian", notes: [74, 72, 71, 69, 67, 65, 64, 62], root: 62, fifth: 69 },
+  };
+  const SEQ_SCALE_ORDER = ["cMinor", "cMajor", "dDorian"];
+  const SEQ_VOICES = [
+    { id: "piano", name: "Piano" },
+    { id: "organ", name: "Organ" },
+    { id: "synth", name: "Synth" },
+    { id: "harpsichord", name: "Harpsichord" },
+    { id: "rhodes", name: "Rhodes & Keys" },
+    { id: "bass", name: "Bass" },
+    { id: "brass", name: "Horns & Brass" },
+    { id: "pads", name: "Pads & Strings" },
+  ];
+  const KEYS_VOICES = ["piano", "organ", "synth", "harpsichord", "rhodes"];
+  const SEQ_TRACKS = [
+    { id: "seqBeat", name: "Seq Drums", role: "Your sequenced drum pattern", color: "#e0a23a", sequencer: true },
+    { id: "seqBass", name: "Seq Bass", role: "Rhythm-locked bassline", color: "#c9844a", sequencer: true },
+    { id: "seqKeys", name: "Seq Keys", role: "Rhythm-locked Rhodes and keys", color: "#3dcc8a", sequencer: true },
+    { id: "seqHorns", name: "Seq Horns", role: "Rhythm-locked brass stabs", color: "#e0c36a", sequencer: true },
+    { id: "seqPads", name: "Seq Pads", role: "Rhythm-locked pad swells", color: "#6aa7e0", sequencer: true },
+    { id: "seqPerc", name: "Seq Perc", role: "Rhythm-locked shaker, rim, and conga", color: "#d46a8a", sequencer: true },
+    { id: "seqMelody", name: "Seq Melody", role: "Scale-locked melody grid", color: "#7ad0b0", sequencer: true },
+  ];
+  const ASSIGN_TARGETS = [
+    { id: "drums", trackId: "seqBeat", name: "Drums (Beat Grid)" },
+    { id: "bass", trackId: "seqBass", name: "Bass" },
+    { id: "keys", trackId: "seqKeys", name: "Rhodes & Keys" },
+    { id: "horns", trackId: "seqHorns", name: "Horns & Brass" },
+    { id: "pads", trackId: "seqPads", name: "Pads & Strings" },
+    { id: "perc", trackId: "seqPerc", name: "Percussion" },
+  ];
+
+  function emptySeqRow() {
+    return Array(SEQ_MAX_STEPS).fill(0);
+  }
+
+  function emptyPart() {
+    return Array(SEQ_MAX_STEPS).fill(null);
+  }
+
+  function emptySequencer() {
+    return {
+      steps: 16,
+      scale: "cMinor",
+      voice: "rhodes",
+      keysVoice: "rhodes",
+      liveVoice: "rhodes",
+      beat: {
+        kick: emptySeqRow(),
+        snare: emptySeqRow(),
+        hat: emptySeqRow(),
+        tom: emptySeqRow(),
+      },
+      melody: emptyPart(),
+      parts: {
+        bass: emptyPart(),
+        keys: emptyPart(),
+        horns: emptyPart(),
+        pads: emptyPart(),
+        perc: emptyPart(),
+      },
+    };
+  }
+
+  global.StudioPatterns = {
+    STEPS,
+    TRACKS,
+    PRESETS,
+    PRESET_ORDER,
+    SEQ_MAX_STEPS,
+    SEQ_DRUMS,
+    SEQ_SCALES,
+    SEQ_SCALE_ORDER,
+    SEQ_VOICES,
+    KEYS_VOICES,
+    SEQ_TRACKS,
+    ASSIGN_TARGETS,
+    emptySequencer,
+  };
 })(window);

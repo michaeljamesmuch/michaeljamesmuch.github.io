@@ -89,6 +89,106 @@
       </div>
     </section>
 
+    <section class="seq-panel" aria-label="Step sequencer">
+      <div class="panel-head">
+        <h2>Step Sequencer</h2>
+        <p class="hint">Tap large steps to build a beat and a scale-locked melody. The playhead follows Master BPM.</p>
+      </div>
+      <div class="seq-toolbar">
+        <button type="button" class="btn toggle on" id="btnSteps16" aria-pressed="true">1 Bar · 16 Steps</button>
+        <button type="button" class="btn toggle" id="btnSteps32" aria-pressed="false">2 Bars · 32 Steps</button>
+        <button type="button" class="btn" id="btnClearBeat">Clear Beat</button>
+        <button type="button" class="btn" id="btnClearMelody">Clear Melody</button>
+        <button type="button" class="btn" id="btnQuickFill">Quick Fill / Groove</button>
+      </div>
+      <div class="seq-toolbar">
+        <label class="select-label" for="scaleSelect">Scale
+          <select id="scaleSelect"></select>
+        </label>
+        <label class="select-label" for="voiceSelect">Melody voice
+          <select id="voiceSelect"></select>
+        </label>
+        <label class="select-label" for="assignSelect">Assign rhythm to
+          <select id="assignSelect"></select>
+        </label>
+      </div>
+      <h3 class="grid-title">Beat Grid</h3>
+      <div class="seq-scroll" id="beatGrid"></div>
+      <h3 class="grid-title">Melody / Bass Grid</h3>
+      <div class="seq-scroll" id="melodyGrid"></div>
+      <p class="hint" id="seqStatus"></p>
+    </section>
+
+    <section class="voice-panel" aria-label="Voice to beat recorder">
+      <div class="panel-head">
+        <h2>Speak a Beat</h2>
+        <p class="hint">Count in, then speak a rhythm. Beatbox Mode sorts boom / ba-da / ts. Dot-Dash Mode sorts short vs. long syllables. Assign the take to any instrument, then send the same take somewhere else with one tap.</p>
+      </div>
+      <div class="seq-toolbar">
+        <button type="button" class="btn toggle on" id="btnModeBeatbox" aria-pressed="true">Beatbox Mode</button>
+        <button type="button" class="btn toggle" id="btnModeDotDash" aria-pressed="false">Dot-Dash Mode</button>
+        <button type="button" class="btn toggle on" id="btnOverwrite" aria-pressed="true">Overwrite</button>
+        <button type="button" class="btn toggle" id="btnLayer" aria-pressed="false">Layer / Add</button>
+      </div>
+      <div class="seq-toolbar" id="dotDashTargetRow">
+        <button type="button" class="btn toggle on" id="btnDotBeat" aria-pressed="true">Dot-Dash → Beat Grid</button>
+        <button type="button" class="btn toggle" id="btnDotMelody" aria-pressed="false">Dot-Dash → Melody / Bass</button>
+      </div>
+      <div class="assign-row" id="assignRow"></div>
+      <div class="seq-toolbar">
+        <button type="button" class="btn play" id="btnRecordBeat">Record Vocal Beat</button>
+        <button type="button" class="btn" id="btnReanalyze">Re-analyze Take</button>
+        <button type="button" class="btn" id="btnHearTake">Hear My Voice Take</button>
+      </div>
+      <div class="control-row">
+        <button type="button" class="btn nudge" id="sensDown" aria-label="Decrease sensitivity">−</button>
+        <div class="control-main">
+          <label class="slider-label" for="sensitivity">
+            <span>Sensitivity</span>
+            <strong id="sensitivityValue">55</strong>
+          </label>
+          <input type="range" id="sensitivity" min="10" max="95" step="1" value="55" />
+        </div>
+        <button type="button" class="btn nudge" id="sensUp" aria-label="Increase sensitivity">+</button>
+      </div>
+      <div class="count-in" id="countIn" aria-live="assertive">Ready</div>
+      <div class="progress-track" aria-label="Recording step progress">
+        <div class="progress-fill" id="recordProgress"></div>
+      </div>
+      <div class="vu" aria-label="Microphone level">
+        <div class="vu-fill" id="micLevel"></div>
+      </div>
+      <p class="hint" id="voiceStatus">Tap Record Vocal Beat, wait for the 4-count, then speak your rhythm.</p>
+      <h3 class="grid-title">Send Take To…</h3>
+      <div class="assign-row" id="sendTakeRow"></div>
+    </section>
+
+    <section class="live-panel" aria-label="Play live drum pads and keyboard">
+      <div class="panel-head">
+        <h2>Play Live: Drum Pads &amp; Keyboard</h2>
+        <p class="hint">Tap pads or keys for instant sound. Turn on Live Record to Grid while the mix is playing to write those taps onto the sequencer.</p>
+      </div>
+      <div class="seq-toolbar">
+        <button type="button" class="btn toggle" id="btnLiveRecord" aria-pressed="false">Live Record to Grid</button>
+      </div>
+      <div class="pad-row" id="drumPads">
+        <button type="button" class="btn pad" data-pad="kick">Kick</button>
+        <button type="button" class="btn pad" data-pad="snare">Snare</button>
+        <button type="button" class="btn pad" data-pad="hat">Hi-Hat</button>
+        <button type="button" class="btn pad" data-pad="tom">Tom</button>
+      </div>
+      <div class="voice-row" id="keysVoiceRow"></div>
+      <div class="seq-toolbar">
+        <button type="button" class="btn" id="btnOctaveDown">Octave Down</button>
+        <strong id="octaveReadout">Octave 0</strong>
+        <button type="button" class="btn" id="btnOctaveUp">Octave Up</button>
+        <button type="button" class="btn toggle on" id="btnScaleHighlight" aria-pressed="true">Scale Highlight</button>
+        <button type="button" class="btn toggle" id="btnScaleOnly" aria-pressed="false">Scale Only</button>
+      </div>
+      <div class="keyboard" id="keyboard" aria-label="On-screen keyboard"></div>
+      <p class="hint">Desktop keys: A W S E D F T G Y H U J K for the white and black keys. Z / X change octave.</p>
+    </section>
+
     <section class="console" aria-label="Mixing desk">
       <div class="channel-rack" id="channelRack"></div>
     </section>
@@ -101,7 +201,7 @@
       </div>
       <div class="utility-card">
         <h2>Save / Load Custom Mix</h2>
-        <p class="hint">Store fader, mute, solo, and BPM setups by name on this device.</p>
+        <p class="hint">Store faders, mutes, solos, BPM, and every sequencer instrument layer by name on this device.</p>
         <div class="save-row">
           <label class="sr-only" for="mixName">Mix name</label>
           <input type="text" id="mixName" maxlength="40" placeholder="Name this mix" />
@@ -117,7 +217,7 @@
       </div>
       <div class="utility-card">
         <h2>Export Mix to WAV</h2>
-        <p class="hint">Renders your current faders, mutes, solos, and BPM settings into a clean, normalized WAV file.</p>
+        <p class="hint">Renders your current faders, mutes, solos, BPM, and sequenced instruments into a clean, normalized WAV file.</p>
         <div class="export-row">
           <button type="button" class="btn duration on" data-duration="41" id="dur41">41s Reels / Shorts</button>
           <button type="button" class="btn duration" data-duration="70" id="dur70">70s Extended Cut</button>
@@ -128,13 +228,14 @@
     </section>
 
     <footer class="foot">
-      <p>All six built-in tracks are original Web Audio synthesis — no samples, no copyrighted recordings. Press Play to hear the full mix immediately.</p>
+      <p>All built-in tracks and sequencer voices are original Web Audio synthesis — no samples, no copyrighted recordings. Press Play to hear the full mix immediately.</p>
     </footer>
   </div>
 
   <input type="file" id="hiddenFile" accept="audio/wav,audio/mpeg,audio/mp3,audio/*" hidden />
 
   <script src="js/patterns.js"></script>
+  <script src="js/voicebeat.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
 </body>
