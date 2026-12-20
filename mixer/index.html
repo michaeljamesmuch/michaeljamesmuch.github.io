@@ -168,8 +168,9 @@
     <section class="ambient-panel" aria-label="Ambient Wave Pad">
       <div class="panel-head">
         <h2>Ambient Wave Pad</h2>
-        <p class="hint">Pick a voice and root note, then drag the glowing puck. Up and down glide pitch, swell wind and ocean waves, or lift a choir. Left and right open analog shimmer, morph choir vowels from ooh to ahh, or shift woodland wind into rustling leaves and offshore rumble into shoreline foam. Record a loop and it plays back with your drums and instrument tracks.</p>
+        <p class="hint">Pick a Wave Slot, choose a voice and root note, then drag the glowing puck. Each slot keeps its own voice, range, glide, Trance Pulse, and recorded motion so you can stack up to four waves on the Mixing desk. Up and down glide pitch, swell wind and ocean waves, or lift a choir. Left and right open analog shimmer, morph choir vowels from ooh to ahh, or shift woodland wind into rustling leaves and offshore rumble into shoreline foam.</p>
       </div>
+      <div class="wave-slot-row" id="waveSlotRow" role="tablist" aria-label="Ambient Wave slots"></div>
       <div class="ambient-layout">
         <div class="ambient-pad-wrap">
           <div class="ambient-pad" id="ambientPad" role="application" aria-label="Ambient wave XY pad. Drag up and down for pitch, left and right for filter shimmer.">
@@ -269,6 +270,34 @@
     </section>
 
     <section class="console" aria-label="Mixing desk">
+      <div class="mixdown-bar" id="mixdownBar">
+        <div class="panel-head">
+          <h2>Live Mixdown · Record Fader Performance</h2>
+          <p class="hint">Hit Record, ride the faders like a studio engineer, then replay or export the exact slider performance. Captures volume, Mute, and Solo on every channel, including Wave 1–4, Drums, stacked instruments, stems, and Master Volume.</p>
+        </div>
+        <div class="seq-toolbar mixdown-durations" role="group" aria-label="Live Mixdown duration">
+          <button type="button" class="btn duration on" data-mixdown-duration="41" id="mixdownDur41">41s Reels / Shorts</button>
+          <button type="button" class="btn duration" data-mixdown-duration="70" id="mixdownDur70">70s Extended Cut</button>
+          <button type="button" class="btn duration" data-mixdown-duration="0" id="mixdownDurFree">Free Run</button>
+        </div>
+        <div class="seq-toolbar mixdown-actions">
+          <button type="button" class="btn play" id="btnRecordMixdown">Record Mixdown</button>
+          <button type="button" class="btn" id="btnStopMixdown">Stop Mixdown</button>
+          <button type="button" class="btn toggle" id="btnPlayAutomated" aria-pressed="false">Play Automated Mix</button>
+          <button type="button" class="btn" id="btnExportMixdown">Export Live Mixdown to WAV</button>
+          <button type="button" class="btn" id="btnClearMixdown">Clear Mixdown</button>
+        </div>
+        <div class="mixdown-readouts">
+          <div class="readout">
+            <span class="readout-label">Mixdown Clock</span>
+            <strong id="mixdownClock">0:00.0</strong>
+          </div>
+          <div class="progress-track mixdown-progress" aria-label="Live Mixdown recording progress">
+            <div class="progress-fill" id="mixdownProgress"></div>
+          </div>
+        </div>
+        <p class="hint" id="mixdownStatus">Choose 41s, 70s, or Free Run, then tap Record Mixdown and ride the faders.</p>
+      </div>
       <div class="channel-rack" id="channelRack"></div>
     </section>
 
@@ -280,7 +309,7 @@
       </div>
       <div class="utility-card">
         <h2>Save / Load Custom Mix</h2>
-        <p class="hint">Store faders, mutes, solos, BPM, stacked instrument tracks, voices, Hold Connected Notes, and the Ambient Wave Pad by name on this device.</p>
+        <p class="hint">Store faders, mutes, solos, BPM, stacked instrument tracks, voices, Hold Connected Notes, all four Ambient Wave slots, and any recorded Live Mixdown fader ride by name on this device. Older single-wave mixes still load cleanly.</p>
         <div class="save-row">
           <label class="sr-only" for="mixName">Mix name</label>
           <input type="text" id="mixName" maxlength="40" placeholder="Name this mix" />
@@ -296,7 +325,7 @@
       </div>
       <div class="utility-card">
         <h2>Export Mix to WAV</h2>
-        <p class="hint">Renders your current faders, mutes, solos, BPM, stacked instrument tracks, tied sustained notes, and any recorded Ambient Wave loop into a clean, normalized WAV file.</p>
+        <p class="hint">Renders your current faders, mutes, solos, BPM, stacked instrument tracks, tied sustained notes, and all recorded Ambient Wave loops into a clean, normalized WAV file. When Play Automated Mix is on, this export follows the recorded Live Mixdown fader ride.</p>
         <div class="export-row">
           <button type="button" class="btn duration on" data-duration="41" id="dur41">41s Reels / Shorts</button>
           <button type="button" class="btn duration" data-duration="70" id="dur70">70s Extended Cut</button>
@@ -315,6 +344,7 @@
 
   <script src="js/patterns.js"></script>
   <script src="js/ambient.js"></script>
+  <script src="js/mixdown.js"></script>
   <script src="js/voicebeat.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>
