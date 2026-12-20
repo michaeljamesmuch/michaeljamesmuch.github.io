@@ -15,6 +15,11 @@
     { id: "trio", name: "Harmonizing Trio", group: "choir" },
     { id: "smallChoir", name: "Small Choir", group: "choir" },
     { id: "largeChoir", name: "Large Choir", group: "choir" },
+    { id: "theremin", name: "Theremin", group: "historic" },
+    { id: "ondes-martenot", name: "Ondes Martenot", group: "historic" },
+    { id: "trautonium", name: "Trautonium", group: "historic" },
+    { id: "glass-armonica", name: "Glass Armonica", group: "historic" },
+    { id: "mellotron", name: "Mellotron", group: "historic" },
     { id: "wind", name: "Wind in Leaves", group: "nature" },
     { id: "ocean", name: "Ocean Waves", group: "nature" },
   ];
@@ -22,10 +27,12 @@
     { id: "pads", name: "Pads" },
     { id: "edm", name: "Trance & EDM" },
     { id: "choir", name: "Human Choir" },
+    { id: "historic", name: "Historic" },
     { id: "nature", name: "Nature" },
   ];
   const VOCAL_CHOIR_IDS = ["trio", "smallChoir", "largeChoir"];
   const EDM_VOICE_IDS = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass"];
+  const HISTORIC_VOICE_IDS = ["theremin", "ondes-martenot", "trautonium", "glass-armonica", "mellotron"];
   const NATURE_VOICE_IDS = ["wind", "ocean"];
   const VOWEL_WAYPOINTS = [
     { id: "oo", ipa: "u", f: [300, 870, 2240, 3250, 3700], bw: [68, 88, 138, 178, 220] },
@@ -246,6 +253,82 @@
     return EDM_VOICE_IDS.indexOf(voice) >= 0;
   }
 
+  function isHistoricVoice(voice) {
+    return HISTORIC_VOICE_IDS.indexOf(voice) >= 0;
+  }
+
+  function historicTone(x, y, voice) {
+    const xx = clamp(x, 0, 1);
+    const yy = clamp(y, 0, 1);
+    if (voice === "theremin") {
+      const expression = 0.34 + xx * 0.66;
+      const vibratoHz = 5.5 + xx * 0.7;
+      const vibratoCents = xx * xx * 32;
+      return {
+        kind: "theremin",
+        expression: expression,
+        vibratoHz: vibratoHz,
+        vibratoCents: vibratoCents,
+        presence: 0.42 + xx * 0.58,
+        halo: 0.16 + xx * 0.22,
+        shimmer: Math.round(xx * 100),
+        label: (xx < 0.34 ? "Soft" : xx > 0.7 ? "Sung" : "Swell") + " " + Math.round(expression * 100) + "% · Vib " + vibratoHz.toFixed(1) + " Hz",
+      };
+    }
+    if (voice === "ondes-martenot") {
+      const palme = xx * xx;
+      return {
+        kind: "ondes-martenot",
+        mute: 1 - xx * 0.72,
+        palme: palme,
+        metallic: 0.04 + palme * 0.92,
+        hall: 0.14 + xx * 0.42,
+        bodyCut: 780 + xx * 1680 + yy * 220,
+        shimmer: Math.round(xx * 100),
+        label: (xx < 0.34 ? "Muted" : xx > 0.7 ? "Palme" : "Singing") + " " + Math.round(xx * 100) + "%",
+      };
+    }
+    if (voice === "trautonium") {
+      const formant = 380 + xx * 2140 + yy * 180;
+      return {
+        kind: "trautonium",
+        formant: formant,
+        formantQ: 2.4 + xx * 5.8,
+        reed: 0.78 - xx * 0.22,
+        bite: 0.18 + xx * 0.82,
+        sub: 0.22 + (1 - xx) * 0.16,
+        shimmer: Math.round(xx * 100),
+        label: (xx < 0.34 ? "Reed" : xx > 0.7 ? "Noir" : "Formant") + " " + Math.round(xx * 100) + "%",
+      };
+    }
+    if (voice === "glass-armonica") {
+      const crystal = xx * xx;
+      return {
+        kind: "glass-armonica",
+        hum: 0.86 - xx * 0.28,
+        crystal: 0.06 + crystal * 0.94,
+        overtone: 0.04 + crystal * 0.88,
+        beat: 0.08 + xx * 0.18,
+        hall: 0.28 + xx * 0.22,
+        shimmer: Math.round(xx * 100),
+        label: (xx < 0.34 ? "Hum" : xx > 0.7 ? "Crystal" : "Glass") + " " + Math.round(xx * 100) + "%",
+      };
+    }
+    const strings = xx;
+    const flute = 1 - xx;
+    return {
+      kind: "mellotron",
+      flute: flute,
+      strings: strings,
+      hiss: 0.018 + xx * 0.012,
+      wowCents: 7.5 + xx * 3.5,
+      flutterCents: 2.4 + xx * 1.6,
+      tapeCut: 2800 + xx * 1600,
+      shimmer: Math.round(xx * 100),
+      label: (xx < 0.34 ? "Flute" : xx > 0.7 ? "Strings" : "Flute/Strings") + " " + Math.round(xx * 100) + "%",
+    };
+  }
+
   function natureTone(x, y, voice) {
     const xx = clamp(x, 0, 1);
     const yy = clamp(y, 0, 1);
@@ -427,10 +510,11 @@
     const goa = voice === "goa";
     const vocal = isVocalChoirVoice(voice);
     const nature = isNatureVoice(voice);
-    let minCut = goa ? 160 : vocal ? 780 : nature ? 420 : 210;
-    let maxCut = goa ? 4800 : vocal ? 5600 : nature ? 7800 : 6200;
-    let qBase = goa ? 1.4 : vocal || nature ? 0.62 : 0.72;
-    let qSpan = goa ? 16 : vocal || nature ? 3.2 : 7.4;
+    const historic = isHistoricVoice(voice);
+    let minCut = goa ? 160 : vocal ? 780 : nature ? 420 : historic ? 280 : 210;
+    let maxCut = goa ? 4800 : vocal ? 5600 : nature ? 7800 : historic ? 5400 : 6200;
+    let qBase = goa ? 1.4 : vocal || nature ? 0.62 : historic ? 0.78 : 0.72;
+    let qSpan = goa ? 16 : vocal || nature ? 3.2 : historic ? 4.6 : 7.4;
     if (voice === "house-trance") {
       minCut = 180;
       maxCut = 5400;
@@ -456,6 +540,31 @@
       maxCut = 8200;
       qBase = 0.85;
       qSpan = 6.6;
+    } else if (voice === "theremin") {
+      minCut = 900;
+      maxCut = 4200;
+      qBase = 0.55;
+      qSpan = 1.4;
+    } else if (voice === "ondes-martenot") {
+      minCut = 620;
+      maxCut = 2800;
+      qBase = 0.85;
+      qSpan = 2.8;
+    } else if (voice === "trautonium") {
+      minCut = 340;
+      maxCut = 2600;
+      qBase = 1.6;
+      qSpan = 6.4;
+    } else if (voice === "glass-armonica") {
+      minCut = 1400;
+      maxCut = 7200;
+      qBase = 0.62;
+      qSpan = 2.2;
+    } else if (voice === "mellotron") {
+      minCut = 980;
+      maxCut = 3600;
+      qBase = 0.7;
+      qSpan = 1.8;
     }
     const cutoff = minCut * Math.pow(maxCut / minCut, xx) * (1 + yy * 0.18);
     const q = qBase + xx * qSpan;
@@ -529,6 +638,7 @@
     AMBIENT_VOICE_GROUPS,
     VOCAL_CHOIR_IDS,
     EDM_VOICE_IDS,
+    HISTORIC_VOICE_IDS,
     NATURE_VOICE_IDS,
     VOWEL_WAYPOINTS,
     AMBIENT_RANGES,
@@ -563,7 +673,9 @@
     isVocalChoirVoice,
     isNatureVoice,
     isEdmVoice,
+    isHistoricVoice,
     natureTone,
+    historicTone,
     choirThirdSemitones,
     scaleChordSemitones,
     scaleChordRatios,

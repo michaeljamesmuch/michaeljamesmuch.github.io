@@ -33,9 +33,17 @@
     assert("Large Choir is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("largeChoir") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("Wind in Leaves is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("wind") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("Ocean Waves is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("ocean") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Theremin is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("theremin") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Ondes Martenot is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("ondes-martenot") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Trautonium is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("trautonium") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Glass Armonica is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("glass-armonica") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Mellotron is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("mellotron") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("existing six voices stay in the selector", ["organ", "analog", "pad", "strings", "choir", "goa"].every((id) => A.AMBIENT_VOICE_IDS.indexOf(id) >= 0), A.AMBIENT_VOICE_IDS.join(","));
     assert("EDM voices sit beside Goa Trance", A.AMBIENT_VOICE_IDS.indexOf("house-trance") === A.AMBIENT_VOICE_IDS.indexOf("goa") + 1, A.AMBIENT_VOICE_IDS.join(","));
     assert("voice groups keep Trance and EDM together", A.AMBIENT_VOICES.filter((v) => v.group === "edm").map((v) => v.id).join(",") === "goa,house-trance,progressive-edm,deep-house,electro-edm,future-bass", A.AMBIENT_VOICES.map((v) => v.id + ":" + v.group).join(","));
+    assert("Historic group lists the five invented instruments", A.AMBIENT_VOICES.filter((v) => v.group === "historic").map((v) => v.id).join(",") === "theremin,ondes-martenot,trautonium,glass-armonica,mellotron", A.AMBIENT_VOICES.map((v) => v.id + ":" + v.group).join(","));
+    assert("voice groups stay Pads, Trance and EDM, Human Choir, Historic, Nature", A.AMBIENT_VOICE_GROUPS.map((g) => g.name).join(",") === "Pads,Trance & EDM,Human Choir,Historic,Nature", A.AMBIENT_VOICE_GROUPS.map((g) => g.name).join(","));
+    assert("Historic voices sit between Human Choir and Nature", A.AMBIENT_VOICE_IDS.indexOf("theremin") === A.AMBIENT_VOICE_IDS.indexOf("largeChoir") + 1 && A.AMBIENT_VOICE_IDS.indexOf("wind") === A.AMBIENT_VOICE_IDS.indexOf("mellotron") + 1, A.AMBIENT_VOICE_IDS.join(","));
 
     const mid = A.yToMidi(0.5, 48, "octave");
     assert("center of ±1 octave is the root", Math.abs(mid - 48) < 0.001, String(mid));
@@ -79,8 +87,14 @@
     assert("saved Future Bass restores", futureSaved.voice === "future-bass" && futureSaved.holdTone, JSON.stringify(futureSaved));
     const oceanSaved = A.restoreAmbientState({ voice: "ocean", holdTone: true, curve: [{ t: 0, x: 0.2, y: 0.1 }, { t: 4, x: 0.8, y: 0.9 }] });
     assert("saved Ocean Waves restore hold and swell curve", oceanSaved.voice === "ocean" && oceanSaved.holdTone && oceanSaved.curve.length === 2, JSON.stringify(oceanSaved));
+    const thereminSaved = A.restoreAmbientState({ voice: "theremin", holdTone: true, curve: [{ t: 0, x: 0.2, y: 0.4 }] });
+    assert("saved Theremin restores", thereminSaved.voice === "theremin" && thereminSaved.holdTone && thereminSaved.curve.length === 1, JSON.stringify(thereminSaved));
+    const mellotronSaved = A.restoreAmbientState({ voice: "mellotron", trancePulse: true, curve: [{ t: 0, x: 0.8, y: 0.5 }] });
+    assert("saved Mellotron restores", mellotronSaved.voice === "mellotron" && mellotronSaved.trancePulse && mellotronSaved.curve.length === 1, JSON.stringify(mellotronSaved));
     const unknown = A.restoreAmbientState({ voice: "not-a-voice" });
     assert("unknown saved voices fall back to Warm Organ", unknown.voice === "organ", unknown.voice);
+    const olderChoir = A.restoreAmbientState({ voice: "choir", curve: [{ t: 0, x: 0.3, y: 0.4 }] });
+    assert("older saved choir mixes still restore after Historic voices were added", olderChoir.voice === "choir" && olderChoir.curve.length === 1, JSON.stringify(olderChoir));
 
     assert("C Minor uses a minor third", A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMinor) === 3, String(A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMinor)));
     assert("C Major uses a major third", A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMajor) === 4, String(A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMajor)));
@@ -116,6 +130,22 @@
     const crash = A.natureTone(0.9, 0.98, "ocean");
     assert("dragging up crests and crashes Ocean Waves", crash.intensity > receded.intensity + 0.5 && crash.foam > receded.foam, receded.intensity + " -> " + crash.intensity);
     assert("dragging right shifts ocean toward shoreline foam", crash.foam > receded.foam && crash.foamCut > receded.foamCut, receded.foam + " -> " + crash.foam);
+
+    const thereminLeft = A.historicTone(0.05, 0.5, "theremin");
+    const thereminRight = A.historicTone(0.95, 0.5, "theremin");
+    assert("Theremin drag right swells expression and blooms 5.5-6.2 Hz vibrato", thereminRight.expression > thereminLeft.expression + 0.4 && thereminLeft.vibratoHz >= 5.5 && thereminRight.vibratoHz <= 6.2 && thereminRight.vibratoCents > thereminLeft.vibratoCents + 20, JSON.stringify({ thereminLeft, thereminRight }));
+    const ondesLeft = A.historicTone(0.08, 0.5, "ondes-martenot");
+    const ondesRight = A.historicTone(0.94, 0.5, "ondes-martenot");
+    assert("Ondes Martenot drag right opens Palme / Metallic shimmer", ondesRight.palme > ondesLeft.palme + 0.5 && ondesRight.metallic > ondesLeft.metallic && ondesRight.hall > ondesLeft.hall, JSON.stringify({ ondesLeft, ondesRight }));
+    const trautLeft = A.historicTone(0.08, 0.5, "trautonium");
+    const trautRight = A.historicTone(0.94, 0.5, "trautonium");
+    assert("Trautonium drag right sweeps woody reed into Berlin noir formant", trautRight.formant > trautLeft.formant + 1200 && trautRight.bite > trautLeft.bite && trautLeft.sub > trautRight.sub, JSON.stringify({ trautLeft, trautRight }));
+    const glassLeft = A.historicTone(0.08, 0.5, "glass-armonica");
+    const glassRight = A.historicTone(0.94, 0.5, "glass-armonica");
+    assert("Glass Armonica drag right sparkles crystal overtones", glassRight.crystal > glassLeft.crystal + 0.5 && glassRight.overtone > glassLeft.overtone, JSON.stringify({ glassLeft, glassRight }));
+    const melloLeft = A.historicTone(0.05, 0.5, "mellotron");
+    const melloRight = A.historicTone(0.95, 0.5, "mellotron");
+    assert("Mellotron drag right morphs flute into strings", melloLeft.flute > 0.9 && melloRight.strings > 0.9 && melloRight.flute < 0.1, JSON.stringify({ melloLeft, melloRight }));
 
     const engine = new MixerEngine();
     assert("mixer has an Ambient Wave channel", !!engine.tracks.find((t) => t.id === "ambientWave"), engine.tracks.map((t) => t.id).join(","));
@@ -162,8 +192,23 @@
     engine.restoreSnapshot(windSnap);
     assert("save/load restores Wind in Leaves gust curve", engine.ambient.voice === "wind" && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
 
+    engine.ambient.voice = "ondes-martenot";
+    engine.ambient.curve = [{ t: 0, x: 0.15, y: 0.35 }, { t: 8, x: 0.9, y: 0.7 }];
+    const ondesSnap = engine.snapshot();
+    engine.blankMix();
+    engine.restoreSnapshot(ondesSnap);
+    assert("save/load restores Ondes Martenot and its curve", engine.ambient.voice === "ondes-martenot" && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
+
+    engine.ambient.voice = "glass-armonica";
+    engine.ambient.holdTone = true;
+    engine.ambient.curve = [{ t: 0, x: 0.2, y: 0.4 }, { t: 8, x: 0.85, y: 0.62 }];
+    const glassSnap = engine.snapshot();
+    engine.blankMix();
+    engine.restoreSnapshot(glassSnap);
+    assert("save/load restores Glass Armonica hold and curve", engine.ambient.voice === "glass-armonica" && engine.ambient.holdTone && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
+
     async function finish() {
-      const voices = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass", "trio", "smallChoir", "largeChoir", "wind", "ocean"];
+      const voices = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass", "trio", "smallChoir", "largeChoir", "theremin", "ondes-martenot", "trautonium", "glass-armonica", "mellotron", "wind", "ocean"];
       const signatures = {};
       for (let i = 0; i < voices.length; i++) {
         const measured = await engine.measureAmbientVoice(voices[i], 0.55, 0.62);
@@ -171,7 +216,7 @@
         assert(voices[i] + " offline render is audible", measured.rms > 0.008 && measured.peak > 0.03, JSON.stringify(measured));
         assert(voices[i] + " offline render does not clip", measured.peak < 0.98, JSON.stringify(measured));
       }
-      const distinctIds = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass", "trio", "smallChoir", "largeChoir"];
+      const distinctIds = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass", "trio", "smallChoir", "largeChoir", "theremin", "ondes-martenot", "trautonium", "glass-armonica", "mellotron"];
       for (let i = 0; i < distinctIds.length; i++) {
         for (let j = i + 1; j < distinctIds.length; j++) {
           const a = signatures[distinctIds[i]];
@@ -187,6 +232,18 @@
       const futureRight = await engine.measureAmbientVoice("future-bass", 0.95, 0.5);
       const futureDelta = (futureLeft.windows || []).reduce((sum, v, idx) => sum + Math.abs(v - ((futureRight.windows || [])[idx] || 0)), 0) + Math.abs(futureLeft.rms - futureRight.rms) + Math.abs(futureLeft.peak - futureRight.peak);
       assert("Future Bass drag changes the offline tone", futureDelta > 0.02, JSON.stringify({ futureDelta, futureLeft, futureRight }));
+      const historicIds = ["theremin", "ondes-martenot", "trautonium", "glass-armonica", "mellotron"];
+      for (let i = 0; i < historicIds.length; i++) {
+        const left = await engine.measureAmbientVoice(historicIds[i], 0.06, 0.5);
+        const right = await engine.measureAmbientVoice(historicIds[i], 0.94, 0.5);
+        const delta = (left.windows || []).reduce((sum, v, idx) => sum + Math.abs(v - ((right.windows || [])[idx] || 0)), 0) + Math.abs(left.rms - right.rms) + Math.abs(left.peak - right.peak);
+        assert(historicIds[i] + " left/right drag changes the offline tone", delta > 0.008, JSON.stringify({ delta, left, right }));
+        assert(historicIds[i] + " left render stays audible and unclipped", left.rms > 0.006 && left.peak < 0.98, JSON.stringify(left));
+        assert(historicIds[i] + " right render stays audible and unclipped", right.rms > 0.006 && right.peak < 0.98, JSON.stringify(right));
+      }
+      const thereminSoft = await engine.measureAmbientVoice("theremin", 0.08, 0.5);
+      const thereminSung = await engine.measureAmbientVoice("theremin", 0.95, 0.5);
+      assert("Theremin sung right side is louder than the soft left side", thereminSung.rms > thereminSoft.rms * 1.08, thereminSoft.rms + " -> " + thereminSung.rms);
       const quietOcean = await engine.measureAmbientVoice("ocean", 0.2, 0.05);
       const loudOcean = await engine.measureAmbientVoice("ocean", 0.2, 0.95);
       assert("Ocean Waves crash is louder than the receded shore", loudOcean.rms > quietOcean.rms * 1.15, quietOcean.rms + " -> " + loudOcean.rms);

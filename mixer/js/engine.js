@@ -171,6 +171,27 @@
     return curve;
   }
 
+  function makeTubeHaloCurve() {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / (n - 1) - 1;
+      curve[i] = Math.tanh(x * 1.28) * 0.96;
+    }
+    return curve;
+  }
+
+  function makeTapeSatCurve() {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / (n - 1) - 1;
+      const driven = x * 1.42;
+      curve[i] = Math.tanh(driven) * 0.9 + driven * 0.04;
+    }
+    return curve;
+  }
+
   function envGain(ctx, dest, time, peak, attack, hold, release) {
     const g = ctx.createGain();
     const a = Math.max(0.004, attack);
@@ -1020,6 +1041,21 @@
         ],
       };
     }
+    if (voice === "theremin") {
+      return { historic: true, kind: voice, attack: 0.09 };
+    }
+    if (voice === "ondes-martenot") {
+      return { historic: true, kind: voice, attack: 0.14 };
+    }
+    if (voice === "trautonium") {
+      return { historic: true, kind: voice, attack: 0.07 };
+    }
+    if (voice === "glass-armonica") {
+      return { historic: true, kind: voice, attack: 0.32 };
+    }
+    if (voice === "mellotron") {
+      return { historic: true, kind: voice, attack: 0.11 };
+    }
     if (voice === "wind" || voice === "ocean") {
       return { nature: true, kind: voice, attack: voice === "ocean" ? 0.22 : 0.18 };
     }
@@ -1661,11 +1697,371 @@
     };
   }
 
+  function createHistoricAmbientVoice(ctx, dest, voiceId, spec) {
+    const mix = ctx.createGain();
+    mix.gain.value = 1;
+    const left = ctx.createGain();
+    const right = ctx.createGain();
+    left.gain.value = 1;
+    right.gain.value = 1;
+    const merger = ctx.createChannelMerger(2);
+    left.connect(merger, 0, 0);
+    right.connect(merger, 0, 1);
+    merger.connect(mix);
+    const oscs = [];
+    const extras = [];
+    const startAt = ctx.currentTime || 0;
+    const rootFreq = 130.8128;
+    let oscIndex = 0;
+
+    function addOsc(type, freq, detune, amp, harm, role) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      const g = ctx.createGain();
+      g.gain.value = amp;
+      osc.connect(g);
+      g.connect(oscIndex % 2 === 0 ? left : right);
+      osc.start(startAt);
+      oscs.push({
+        osc,
+        g,
+        harm: harm == null ? 1 : harm,
+        baseDetune: detune,
+        role: role || "tone",
+      });
+      oscIndex += 1;
+      return osc;
+    }
+
+    function addVibrato(osc, rate, depthCents) {
+      const lfo = ctx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = rate;
+      const depth = ctx.createGain();
+      depth.gain.value = depthCents;
+      lfo.connect(depth);
+      depth.connect(osc.detune);
+      lfo.start(startAt);
+      extras.push(lfo);
+      return { lfo, depth };
+    }
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = "lowpass";
+    filter.frequency.value = 1800;
+    filter.Q.value = 0.8;
+
+    let exprGain = null;
+    let vibratoLfo = null;
+    let vibratoDepth = null;
+    let palmeGain = null;
+    let palmeFilter = null;
+    let metallicGain = null;
+    let metallicFilter = null;
+    let hallWet = null;
+    let formant = null;
+    let reedGain = null;
+    let biteGain = null;
+    let subGain = null;
+    let crystalGain = null;
+    let overtoneGain = null;
+    let humGain = null;
+    let fluteGain = null;
+    let stringsGain = null;
+    let hissGain = null;
+    let wowDepth = null;
+    let flutterDepth = null;
+    let tapeFilter = null;
+    let delayWet = null;
+    let delay = null;
+    let delayFb = null;
+
+    const vibratoDepths = [];
+    if (voiceId === "theremin") {
+      const fund = addOsc("sine", rootFreq, 0, 0.34, 1, "tone");
+      addOsc("sine", rootFreq * 2, 3, 0.078, 2, "harm2");
+      addOsc("sine", rootFreq * 3, -4, 0.036, 3, "harm3");
+      const vib = addVibrato(fund, 5.85, 0);
+      vibratoLfo = vib.lfo;
+      vibratoDepth = vib.depth;
+      vibratoDepths.push(vib.depth);
+      vibratoDepths.push(addVibrato(oscs[1].osc, 5.78, 0).depth);
+      vibratoDepths.push(addVibrato(oscs[2].osc, 5.92, 0).depth);
+      exprGain = ctx.createGain();
+      exprGain.gain.value = 0.72;
+      mix.connect(exprGain);
+      const tube = ctx.createWaveShaper();
+      tube.curve = makeTubeHaloCurve();
+      tube.oversample = "2x";
+      exprGain.connect(tube);
+      filter.frequency.value = 2400;
+      filter.Q.value = 0.62;
+      tube.connect(filter);
+    } else if (voiceId === "ondes-martenot") {
+      addOsc("triangle", rootFreq, -4, 0.28, 1, "tone");
+      addOsc("triangle", rootFreq, 6, 0.16, 1, "tone");
+      addOsc("sawtooth", rootFreq, 2, 0.055, 1, "saw");
+      addOsc("sine", rootFreq * 2, -3, 0.05, 2, "harm2");
+      const body = ctx.createBiquadFilter();
+      body.type = "lowpass";
+      body.frequency.value = 980;
+      body.Q.value = 1.15;
+      mix.connect(body);
+      palmeFilter = ctx.createBiquadFilter();
+      palmeFilter.type = "bandpass";
+      palmeFilter.frequency.value = 1860;
+      palmeFilter.Q.value = 7.4;
+      palmeGain = ctx.createGain();
+      palmeGain.gain.value = 0.08;
+      metallicFilter = ctx.createBiquadFilter();
+      metallicFilter.type = "bandpass";
+      metallicFilter.frequency.value = 3120;
+      metallicFilter.Q.value = 9.2;
+      metallicGain = ctx.createGain();
+      metallicGain.gain.value = 0.04;
+      const ondesMix = ctx.createGain();
+      body.connect(ondesMix);
+      mix.connect(palmeFilter);
+      palmeFilter.connect(palmeGain);
+      palmeGain.connect(ondesMix);
+      mix.connect(metallicFilter);
+      metallicFilter.connect(metallicGain);
+      metallicGain.connect(ondesMix);
+      filter.frequency.value = 1600;
+      filter.Q.value = 0.9;
+      ondesMix.connect(filter);
+    } else if (voiceId === "trautonium") {
+      addOsc("sawtooth", rootFreq, -7, 0.2, 1, "tone");
+      addOsc("sawtooth", rootFreq, 8, 0.16, 1, "tone");
+      addOsc("square", rootFreq, 0, 0.045, 1, "reed");
+      const sub = addOsc("sine", rootFreq * 0.5, 0, 0.18, 0.5, "sub");
+      subGain = oscs[oscs.length - 1].g;
+      addOsc("sine", rootFreq * (2 / 3), -2, 0.07, 2 / 3, "subfifth");
+      formant = ctx.createBiquadFilter();
+      formant.type = "bandpass";
+      formant.frequency.value = 620;
+      formant.Q.value = 3.4;
+      reedGain = ctx.createGain();
+      reedGain.gain.value = 0.72;
+      biteGain = ctx.createGain();
+      biteGain.gain.value = 0.28;
+      const woody = ctx.createBiquadFilter();
+      woody.type = "lowpass";
+      woody.frequency.value = 740;
+      woody.Q.value = 0.85;
+      const trautMix = ctx.createGain();
+      mix.connect(woody);
+      woody.connect(reedGain);
+      reedGain.connect(trautMix);
+      mix.connect(formant);
+      formant.connect(biteGain);
+      biteGain.connect(trautMix);
+      filter.frequency.value = 1400;
+      filter.Q.value = 1.4;
+      trautMix.connect(filter);
+    } else if (voiceId === "glass-armonica") {
+      const hum = addOsc("sine", rootFreq, 0, 0.3, 1, "hum");
+      humGain = oscs[oscs.length - 1].g;
+      addOsc("sine", rootFreq, 6, 0.08, 1, "beat");
+      const crystal = addOsc("sine", rootFreq * 2.756, -3, 0.07, 2.756, "crystal");
+      crystalGain = oscs[oscs.length - 1].g;
+      const overtone = addOsc("sine", rootFreq * 5.4, 4, 0.028, 5.4, "overtone");
+      overtoneGain = oscs[oscs.length - 1].g;
+      addOsc("sine", rootFreq * 2, 2, 0.04, 2, "harm2");
+      const spin = ctx.createOscillator();
+      spin.type = "sine";
+      spin.frequency.value = 0.37;
+      const spinDepth = ctx.createGain();
+      spinDepth.gain.value = 0.035;
+      spin.connect(spinDepth);
+      spinDepth.connect(humGain.gain);
+      spin.start(startAt);
+      extras.push(spin);
+      filter.frequency.value = 4200;
+      filter.Q.value = 0.7;
+      mix.connect(filter);
+    } else {
+      const flute = addOsc("sine", rootFreq, -3, 0.22, 1, "flute");
+      fluteGain = ctx.createGain();
+      fluteGain.gain.value = 0.92;
+      oscs[oscs.length - 1].g.disconnect();
+      oscs[oscs.length - 1].osc.connect(oscs[oscs.length - 1].g);
+      oscs[oscs.length - 1].g.connect(fluteGain);
+      fluteGain.connect(oscIndex % 2 === 0 ? left : right);
+      addOsc("sine", rootFreq * 2, 4, 0.05, 2, "flute");
+      oscs[oscs.length - 1].g.disconnect();
+      oscs[oscs.length - 1].g.connect(fluteGain);
+      addOsc("triangle", rootFreq, 2, 0.06, 1, "flute");
+      oscs[oscs.length - 1].g.disconnect();
+      oscs[oscs.length - 1].g.connect(fluteGain);
+      stringsGain = ctx.createGain();
+      stringsGain.gain.value = 0.18;
+      [-12, -5, 6, 13].forEach((detune) => {
+        addOsc("sawtooth", rootFreq, detune, 0.055, 1, "strings");
+        oscs[oscs.length - 1].g.disconnect();
+        oscs[oscs.length - 1].g.connect(stringsGain);
+      });
+      addOsc("sawtooth", rootFreq * 2, 7, 0.03, 2, "strings");
+      oscs[oscs.length - 1].g.disconnect();
+      oscs[oscs.length - 1].g.connect(stringsGain);
+      stringsGain.connect(left);
+      stringsGain.connect(right);
+      const wow = ctx.createOscillator();
+      wow.type = "sine";
+      wow.frequency.value = 0.41;
+      wowDepth = ctx.createGain();
+      wowDepth.gain.value = 8;
+      wow.connect(wowDepth);
+      const flutter = ctx.createOscillator();
+      flutter.type = "sine";
+      flutter.frequency.value = 6.3;
+      flutterDepth = ctx.createGain();
+      flutterDepth.gain.value = 2.8;
+      flutter.connect(flutterDepth);
+      const drift = ctx.createOscillator();
+      drift.type = "triangle";
+      drift.frequency.value = 0.17;
+      const driftDepth = ctx.createGain();
+      driftDepth.gain.value = 4.2;
+      drift.connect(driftDepth);
+      oscs.forEach((item) => {
+        wowDepth.connect(item.osc.detune);
+        flutterDepth.connect(item.osc.detune);
+        driftDepth.connect(item.osc.detune);
+      });
+      wow.start(startAt);
+      flutter.start(startAt);
+      drift.start(startAt);
+      extras.push(wow, flutter, drift);
+      const hiss = startLoopingNoise(ctx, makePinkNoise(ctx, 2.1), startAt);
+      extras.push(hiss);
+      const hissHp = ctx.createBiquadFilter();
+      hissHp.type = "highpass";
+      hissHp.frequency.value = 1800;
+      hissHp.Q.value = 0.7;
+      const hissLp = ctx.createBiquadFilter();
+      hissLp.type = "lowpass";
+      hissLp.frequency.value = 6200;
+      hissLp.Q.value = 0.6;
+      hissGain = ctx.createGain();
+      hissGain.gain.value = 0.02;
+      hiss.connect(hissHp);
+      hissHp.connect(hissLp);
+      hissLp.connect(hissGain);
+      hissGain.connect(mix);
+      const hp = ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = 86;
+      hp.Q.value = 0.7;
+      tapeFilter = ctx.createBiquadFilter();
+      tapeFilter.type = "lowpass";
+      tapeFilter.frequency.value = 3400;
+      tapeFilter.Q.value = 0.75;
+      const tapeSat = ctx.createWaveShaper();
+      tapeSat.curve = makeTapeSatCurve();
+      tapeSat.oversample = "2x";
+      mix.connect(hp);
+      hp.connect(tapeFilter);
+      tapeFilter.connect(tapeSat);
+      filter.frequency.value = 2800;
+      filter.Q.value = 0.7;
+      tapeSat.connect(filter);
+    }
+
+    delay = ctx.createDelay(1.4);
+    delay.delayTime.value = voiceId === "glass-armonica" ? 0.31 : voiceId === "ondes-martenot" ? 0.27 : voiceId === "theremin" ? 0.22 : 0.19;
+    delayFb = ctx.createGain();
+    delayFb.gain.value = voiceId === "glass-armonica" || voiceId === "ondes-martenot" ? 0.28 : 0.18;
+    delayWet = ctx.createGain();
+    delayWet.gain.value = voiceId === "theremin" ? 0.2 : 0.16;
+    hallWet = delayWet;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = "lowpass";
+    delayFilter.frequency.value = voiceId === "mellotron" ? 2400 : 3600;
+    filter.connect(delay);
+    delay.connect(delayFilter);
+    delayFilter.connect(delayFb);
+    delayFb.connect(delay);
+    delayFilter.connect(delayWet);
+
+    let tail = filter;
+    if (voiceId === "glass-armonica" || voiceId === "ondes-martenot" || voiceId === "theremin") {
+      const hall = ctx.createConvolver();
+      hall.buffer = makeImpulse(ctx, voiceId === "glass-armonica" ? 3.4 : 2.6, voiceId === "theremin" ? 1.55 : 1.28);
+      const hallDry = ctx.createGain();
+      hallDry.gain.value = voiceId === "glass-armonica" ? 0.62 : 0.74;
+      const hallSend = ctx.createGain();
+      hallSend.gain.value = voiceId === "glass-armonica" ? 0.42 : 0.28;
+      const hallOut = ctx.createGain();
+      filter.connect(hallDry);
+      filter.connect(hall);
+      hall.connect(hallSend);
+      hallDry.connect(hallOut);
+      hallSend.connect(hallOut);
+      tail = hallOut;
+      hallWet = hallSend;
+    }
+
+    const pulse = ctx.createGain();
+    pulse.gain.value = 1;
+    const env = ctx.createGain();
+    env.gain.value = 0.0001;
+    tail.connect(pulse);
+    delayWet.connect(pulse);
+    pulse.connect(env);
+    const clip = ctx.createWaveShaper();
+    clip.curve = makeVoiceSoftClipCurve();
+    clip.oversample = "2x";
+    env.connect(clip);
+    clip.connect(dest);
+
+    return {
+      voiceId,
+      oscs,
+      extras,
+      mix,
+      filter,
+      delay,
+      delayFb,
+      delayWet,
+      pulse,
+      env,
+      spec,
+      historic: true,
+      exprGain,
+      vibratoLfo,
+      vibratoDepth,
+      vibratoDepths,
+      palmeGain,
+      palmeFilter,
+      metallicGain,
+      metallicFilter,
+      hallWet,
+      formant,
+      reedGain,
+      biteGain,
+      subGain,
+      crystalGain,
+      overtoneGain,
+      humGain,
+      fluteGain,
+      stringsGain,
+      hissGain,
+      wowDepth,
+      flutterDepth,
+      tapeFilter,
+      started: true,
+    };
+  }
+
   function createAmbientVoice(ctx, dest, voiceId, scale, bpm) {
     const spec = ambientVoiceSpec(voiceId);
     if (spec.vocal) return createVocalAmbientVoice(ctx, dest, voiceId, spec, scale);
     if (spec.nature) return createNatureAmbientVoice(ctx, dest, voiceId, spec);
     if (spec.edm) return createEdmAmbientVoice(ctx, dest, voiceId, spec, scale, bpm);
+    if (spec.historic) return createHistoricAmbientVoice(ctx, dest, voiceId, spec);
     const mix = ctx.createGain();
     mix.gain.value = 1;
     const left = ctx.createGain();
@@ -1898,10 +2294,58 @@
     }
   }
 
+  function applyHistoricTone(nodes, x, y, time, ramp) {
+    if (!nodes || !nodes.historic) return;
+    const tone = Ambient.historicTone(x, y, nodes.voiceId);
+    const set = (param, value) => {
+      if (!param) return;
+      if (ramp) param.linearRampToValueAtTime(value, time);
+      else param.setTargetAtTime(value, time, 0.055);
+    };
+    if (nodes.voiceId === "theremin") {
+      set(nodes.exprGain && nodes.exprGain.gain, tone.expression);
+      if (nodes.vibratoLfo) set(nodes.vibratoLfo.frequency, tone.vibratoHz);
+      (nodes.vibratoDepths || []).forEach((depth, idx) => {
+        set(depth.gain, tone.vibratoCents * (idx === 0 ? 1 : 0.72));
+      });
+      set(nodes.delayWet && nodes.delayWet.gain, tone.halo);
+      set(nodes.filter.frequency, 1600 + tone.presence * 1800);
+    } else if (nodes.voiceId === "ondes-martenot") {
+      set(nodes.palmeGain && nodes.palmeGain.gain, 0.05 + tone.palme * 0.42);
+      set(nodes.metallicGain && nodes.metallicGain.gain, 0.02 + tone.metallic * 0.28);
+      set(nodes.palmeFilter && nodes.palmeFilter.frequency, 1480 + tone.palme * 920);
+      set(nodes.metallicFilter && nodes.metallicFilter.frequency, 2680 + tone.metallic * 1100);
+      set(nodes.hallWet && nodes.hallWet.gain, tone.hall);
+      set(nodes.filter.frequency, tone.bodyCut);
+    } else if (nodes.voiceId === "trautonium") {
+      set(nodes.formant && nodes.formant.frequency, tone.formant);
+      set(nodes.formant && nodes.formant.Q, tone.formantQ);
+      set(nodes.reedGain && nodes.reedGain.gain, tone.reed);
+      set(nodes.biteGain && nodes.biteGain.gain, tone.bite);
+      set(nodes.subGain && nodes.subGain.gain, tone.sub);
+      set(nodes.filter.frequency, 720 + tone.bite * 1680);
+      set(nodes.filter.Q, 1.1 + tone.bite * 2.4);
+    } else if (nodes.voiceId === "glass-armonica") {
+      set(nodes.humGain && nodes.humGain.gain, 0.22 + tone.hum * 0.16);
+      set(nodes.crystalGain && nodes.crystalGain.gain, 0.03 + tone.crystal * 0.16);
+      set(nodes.overtoneGain && nodes.overtoneGain.gain, 0.012 + tone.overtone * 0.09);
+      set(nodes.hallWet && nodes.hallWet.gain, tone.hall);
+      set(nodes.filter.frequency, 2800 + tone.crystal * 3600);
+    } else if (nodes.voiceId === "mellotron") {
+      set(nodes.fluteGain && nodes.fluteGain.gain, 0.18 + tone.flute * 0.82);
+      set(nodes.stringsGain && nodes.stringsGain.gain, 0.12 + tone.strings * 0.78);
+      set(nodes.hissGain && nodes.hissGain.gain, tone.hiss);
+      set(nodes.wowDepth && nodes.wowDepth.gain, tone.wowCents);
+      set(nodes.flutterDepth && nodes.flutterDepth.gain, tone.flutterCents);
+      set(nodes.tapeFilter && nodes.tapeFilter.frequency, tone.tapeCut);
+      set(nodes.filter.frequency, 1800 + tone.strings * 1400);
+    }
+  }
+
   function applyAmbientTone(nodes, freq, filter, time, glide, extras) {
     if (!nodes) return;
     const t = time;
-    const tau = glide ? 0.045 : 0.03;
+    const tau = nodes.voiceId === "theremin" ? (glide ? 0.16 : 0.12) : glide ? 0.045 : 0.03;
     const scale = extras && extras.scale;
     const x = extras && extras.x != null ? extras.x : (filter && filter.shimmer != null ? filter.shimmer / 100 : 0.5);
     const y = extras && extras.y != null ? extras.y : 0.5;
@@ -1921,6 +2365,7 @@
       nodes.wobbleDepth.gain.setTargetAtTime(depth, t, 0.05);
     }
     applyVocalFormants(nodes, x, t, false);
+    applyHistoricTone(nodes, x, y, t, false);
   }
 
   function scheduleAmbientCurve(nodes, curve, loopDur, durationSec, state, scale, startTime) {
@@ -1949,6 +2394,7 @@
       nodes.wobbleDepth.gain.setValueAtTime(Math.max(40, firstFilt.cutoff * (firstFilt.wobble || 0.28)), t0);
     }
     applyVocalFormants(nodes, first.x, t0, false);
+    applyHistoricTone(nodes, first.x, first.y, t0, false);
     for (let t = step; t <= durationSec + 0.0001; t += step) {
       const pt = Ambient.sampleCurve(curve, t % loopDur, loopDur);
       const midi = Ambient.mappedMidi(pt.y, state, scale);
@@ -1964,6 +2410,7 @@
         nodes.wobbleDepth.gain.linearRampToValueAtTime(Math.max(40, filt.cutoff * (filt.wobble || 0.28)), when);
       }
       applyVocalFormants(nodes, pt.x, when, true);
+      applyHistoricTone(nodes, pt.x, pt.y, when, true);
     }
   }
 
@@ -3193,6 +3640,7 @@
       const filter = Ambient.xToFilter(x, y, state.voice);
       const nature = Ambient.isNatureVoice(state.voice) ? Ambient.natureTone(x, y, state.voice) : null;
       const vowel = Ambient.isVocalChoirVoice(state.voice) ? Ambient.vowelFormants(x) : null;
+      const historic = Ambient.isHistoricVoice(state.voice) ? Ambient.historicTone(x, y, state.voice) : null;
       return {
         midi,
         freq,
@@ -3200,11 +3648,14 @@
         note: Ambient.noteName(midi),
         nature,
         vowel,
+        historic,
         readout: nature
           ? nature.label
           : vowel
             ? Ambient.noteName(midi) + " · " + vowel.vowel + " · Morph " + vowel.morph + "%"
-            : Ambient.noteName(midi) + " · " + freq.toFixed(1) + " Hz · Shimmer " + filter.shimmer + "%",
+            : historic
+              ? Ambient.noteName(midi) + " · " + freq.toFixed(1) + " Hz · " + historic.label
+              : Ambient.noteName(midi) + " · " + freq.toFixed(1) + " Hz · Shimmer " + filter.shimmer + "%",
       };
     }
 
