@@ -863,7 +863,8 @@ input[type="range"]::-moz-range-thumb {
   flex-wrap: wrap;
   gap: 8px;
   max-width: 100%;
-  overflow-x: visible;
+  min-width: 0;
+  overflow-x: hidden;
   padding-bottom: 4px;
 }
 
@@ -882,6 +883,9 @@ input[type="range"]::-moz-range-thumb {
 .ambient-voice-row .btn {
   flex: 0 1 auto;
   min-width: 132px;
+  max-width: 100%;
+  white-space: normal;
+  line-height: 1.15;
 }
 
 .ambient-controls .select-label { min-width: 160px; }
