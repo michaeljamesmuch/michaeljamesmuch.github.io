@@ -855,6 +855,15 @@ input[type="range"]::-moz-range-thumb {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  padding-bottom: 4px;
+}
+
+.ambient-voice-row .btn {
+  flex: 0 1 auto;
+  min-width: 132px;
 }
 
 .ambient-controls .select-label { min-width: 160px; }
@@ -888,7 +897,7 @@ input[type="range"]::-moz-range-thumb {
   .inst-track .select-label { min-width: 0; width: 100%; }
   .btn.pad { min-height: 74px; font-size: 15px; }
   .ambient-pad { max-width: 100%; }
-  .ambient-voice-row .btn { flex: 1 1 42%; }
+  .ambient-voice-row .btn { flex: 1 1 42%; min-width: 0; max-width: 100%; }
   .seq-grid.beat {
     grid-template-columns: 104px repeat(var(--steps), minmax(44px, 1fr));
     min-width: calc(104px + var(--steps) * 48px);

@@ -22,6 +22,12 @@
     assert("trance pulse starts off", defaults.trancePulse === false, String(defaults.trancePulse));
     assert("Goa Trance is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("goa") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("Space Choir is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("choir") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Harmonizing Trio is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("trio") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Small Choir is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("smallChoir") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Large Choir is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("largeChoir") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Wind in Leaves is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("wind") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Ocean Waves is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("ocean") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("existing six voices stay in the selector", ["organ", "analog", "pad", "strings", "choir", "goa"].every((id) => A.AMBIENT_VOICE_IDS.indexOf(id) >= 0), A.AMBIENT_VOICE_IDS.join(","));
 
     const mid = A.yToMidi(0.5, 48, "octave");
     assert("center of ±1 octave is the root", Math.abs(mid - 48) < 0.001, String(mid));
@@ -48,6 +54,29 @@
     assert("missing ambient state restores defaults", restored.voice === "organ" && restored.curve.length === 0, JSON.stringify(restored));
     const older = A.restoreAmbientState({ voice: "choir", trancePulse: true, curve: [{ t: 0, x: 0.2, y: 0.3 }] });
     assert("saved choir + pulse restore", older.voice === "choir" && older.trancePulse === true && older.curve.length === 1, JSON.stringify(older));
+    const trioSaved = A.restoreAmbientState({ voice: "trio", curve: [{ t: 0, x: 0.4, y: 0.6 }] });
+    assert("saved Harmonizing Trio restores", trioSaved.voice === "trio" && trioSaved.curve.length === 1, JSON.stringify(trioSaved));
+    const oceanSaved = A.restoreAmbientState({ voice: "ocean", holdTone: true, curve: [{ t: 0, x: 0.2, y: 0.1 }, { t: 4, x: 0.8, y: 0.9 }] });
+    assert("saved Ocean Waves restore hold and swell curve", oceanSaved.voice === "ocean" && oceanSaved.holdTone && oceanSaved.curve.length === 2, JSON.stringify(oceanSaved));
+    const unknown = A.restoreAmbientState({ voice: "not-a-voice" });
+    assert("unknown saved voices fall back to Warm Organ", unknown.voice === "organ", unknown.voice);
+
+    assert("C Minor uses a minor third", A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMinor) === 3, String(A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMinor)));
+    assert("C Major uses a major third", A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMajor) === 4, String(A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMajor)));
+    assert("D Dorian uses a minor third", A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.dDorian) === 3, String(A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.dDorian)));
+
+    const ooh = A.vowelFormants(0);
+    const ahh = A.vowelFormants(1);
+    assert("dragging right morphs ooh toward ahh", ahh.f1 > ooh.f1 + 300 && ahh.f2 > ooh.f2 && ooh.vowel === "ooh" && ahh.vowel === "ahh", JSON.stringify({ ooh, ahh }));
+
+    const breeze = A.natureTone(0.2, 0.05, "wind");
+    const gust = A.natureTone(0.85, 0.95, "wind");
+    assert("dragging up swells Wind in Leaves intensity", gust.intensity > breeze.intensity + 0.5, breeze.intensity + " -> " + gust.intensity);
+    assert("dragging right brightens leaf rustle", gust.leaf > breeze.leaf && gust.leafCut > breeze.leafCut, breeze.leaf + " -> " + gust.leaf);
+    const receded = A.natureTone(0.15, 0.05, "ocean");
+    const crash = A.natureTone(0.9, 0.98, "ocean");
+    assert("dragging up crests and crashes Ocean Waves", crash.intensity > receded.intensity + 0.5 && crash.foam > receded.foam, receded.intensity + " -> " + crash.intensity);
+    assert("dragging right shifts ocean toward shoreline foam", crash.foam > receded.foam && crash.foamCut > receded.foamCut, receded.foam + " -> " + crash.foam);
 
     const engine = new MixerEngine();
     assert("mixer has an Ambient Wave channel", !!engine.tracks.find((t) => t.id === "ambientWave"), engine.tracks.map((t) => t.id).join(","));
@@ -72,9 +101,44 @@
     engine.restoreSnapshot(snap);
     assert("loading a saved mix restores Goa Trance and the recorded curve", engine.ambient.voice === "goa" && engine.ambient.curve.length === 2 && engine.ambient.trancePulse, JSON.stringify(engine.ambient));
 
-    const failed = results.filter((r) => !r.ok);
-    document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
-    document.title = failed.length ? "FAIL" : "PASS";
+    engine.ambient.voice = "largeChoir";
+    engine.ambient.curve = [{ t: 0, x: 0.1, y: 0.3 }, { t: 8, x: 0.9, y: 0.7 }];
+    const choirSnap = engine.snapshot();
+    engine.blankMix();
+    engine.restoreSnapshot(choirSnap);
+    assert("save/load restores Large Choir and its curve", engine.ambient.voice === "largeChoir" && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
+
+    engine.ambient.voice = "wind";
+    engine.ambient.curve = [{ t: 0, x: 0.2, y: 0.1 }, { t: 8, x: 0.8, y: 0.95 }];
+    const windSnap = engine.snapshot();
+    engine.blankMix();
+    engine.restoreSnapshot(windSnap);
+    assert("save/load restores Wind in Leaves gust curve", engine.ambient.voice === "wind" && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
+
+    async function finish() {
+      const voices = ["trio", "smallChoir", "largeChoir", "wind", "ocean"];
+      for (let i = 0; i < voices.length; i++) {
+        const measured = await engine.measureAmbientVoice(voices[i], 0.55, 0.62);
+        assert(voices[i] + " offline render is audible", measured.rms > 0.008 && measured.peak > 0.03, JSON.stringify(measured));
+        assert(voices[i] + " offline render does not clip", measured.peak < 0.98, JSON.stringify(measured));
+      }
+      const quietOcean = await engine.measureAmbientVoice("ocean", 0.2, 0.05);
+      const loudOcean = await engine.measureAmbientVoice("ocean", 0.2, 0.95);
+      assert("Ocean Waves crash is louder than the receded shore", loudOcean.rms > quietOcean.rms * 1.15, quietOcean.rms + " -> " + loudOcean.rms);
+      const softWind = await engine.measureAmbientVoice("wind", 0.2, 0.08);
+      const hardWind = await engine.measureAmbientVoice("wind", 0.2, 0.95);
+      assert("Wind in Leaves gust is louder than a breeze", hardWind.rms > softWind.rms * 1.1, softWind.rms + " -> " + hardWind.rms);
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async ambient renders", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
   </script>
 </body>
 </html>
