@@ -246,6 +246,7 @@
   function channelHtml(track) {
     const bpm = engine.effectiveBpm(track);
     const seq = !!track.sequencer;
+    const pct = Math.round(track.volume * 100);
     return `
       <article class="channel${track.custom ? " custom" : ""}${seq ? " sequencer" : ""}${isAmbientWaveTrackId(track.id) ? " ambient" : ""}" data-track="${track.id}">
         <div class="channel-accent" style="background:${track.color}"></div>
@@ -253,26 +254,32 @@
           <h3>${track.name}</h3>
         </div>
         <p class="role">${track.role}</p>
+        <div class="channel-mix">
         <div class="vu" aria-label="${track.name} level meter"><div class="vu-fill" data-vu="${track.id}"></div></div>
         <div class="fader-block">
           <div class="fader-readout">
             <span>Volume</span>
-            <strong data-vol-label="${track.id}">${volLabel(track.volume)}</strong>
+            <strong data-vol-label="${track.id}"><span class="vol-pct">${Math.round(track.volume * 100)}%</span><span class="vol-db"> · ${StudioAudio.dbFromGain(track.volume)}</span></strong>
           </div>
           <div class="desktop-fader">
             <div class="nudge-col">
               <button type="button" class="btn nudge" data-vol-up="${track.id}" aria-label="Increase ${track.name} volume">+</button>
               <button type="button" class="btn nudge" data-vol-down="${track.id}" aria-label="Decrease ${track.name} volume">−</button>
             </div>
-            <input type="range" min="0" max="100" step="1" value="${Math.round(track.volume * 100)}" data-vol="${track.id}" aria-label="${track.name} volume fader" />
+            <div class="v-fader" data-vfader="${track.id}" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}" aria-label="${track.name} volume fader" style="--fader:${pct}">
+              <div class="v-fader-rail"><div class="v-fader-level"></div></div>
+              <div class="v-fader-thumb"></div>
+            </div>
+            <input type="range" min="0" max="100" step="1" value="${pct}" data-vol="${track.id}" aria-label="${track.name} volume fader" />
           </div>
           <div class="mobile-fader">
             <div class="nudge-group">
               <button type="button" class="btn nudge" data-vol-down="${track.id}" aria-label="Decrease ${track.name} volume">−</button>
-              <input type="range" min="0" max="100" step="1" value="${Math.round(track.volume * 100)}" data-vol="${track.id}" aria-label="${track.name} volume slider" />
+              <input type="range" min="0" max="100" step="1" value="${pct}" data-vol="${track.id}" aria-label="${track.name} volume slider" />
               <button type="button" class="btn nudge" data-vol-up="${track.id}" aria-label="Increase ${track.name} volume">+</button>
             </div>
           </div>
+        </div>
         </div>
         <div class="bpm-block">
           <div class="bpm-readout">
@@ -326,7 +333,21 @@
       el.value = String(Math.round(track.volume * 100));
     });
     const label = document.querySelector(`[data-vol-label="${id}"]`);
-    if (label) label.textContent = volLabel(track.volume);
+    if (label) {
+      const pctEl = label.querySelector(".vol-pct");
+      const dbEl = label.querySelector(".vol-db");
+      if (pctEl && dbEl) {
+        pctEl.textContent = Math.round(track.volume * 100) + "%";
+        dbEl.textContent = " · " + StudioAudio.dbFromGain(track.volume);
+      } else {
+        label.textContent = volLabel(track.volume);
+      }
+    }
+    const pct = Math.round(track.volume * 100);
+    document.querySelectorAll(`[data-vfader="${id}"]`).forEach((el) => {
+      el.style.setProperty("--fader", String(pct));
+      el.setAttribute("aria-valuenow", String(pct));
+    });
     const muteBtn = document.querySelector(`[data-mute="${id}"]`);
     if (muteBtn) {
       muteBtn.classList.toggle("on", !!track.mute);
@@ -366,10 +387,65 @@
     }
   }
 
+  function faderPctFromPointer(fader, clientY) {
+    const rect = fader.getBoundingClientRect();
+    const thumb = 44;
+    const usable = Math.max(1, rect.height - thumb);
+    const y = clientY - rect.top - thumb / 2;
+    const ratio = 1 - (y / usable);
+    return Math.round(Math.max(0, Math.min(1, ratio)) * 100);
+  }
+
+  function bindVerticalFaders() {
+    els.channelRack.querySelectorAll("[data-vfader]").forEach((fader) => {
+      const id = fader.getAttribute("data-vfader");
+      const applyPointer = (ev) => {
+        setTrackVolume(id, faderPctFromPointer(fader, ev.clientY));
+      };
+      fader.addEventListener("pointerdown", (ev) => {
+        if (ev.button != null && ev.button !== 0) return;
+        ev.preventDefault();
+        fader.setPointerCapture(ev.pointerId);
+        fader.classList.add("dragging");
+        applyPointer(ev);
+      });
+      fader.addEventListener("pointermove", (ev) => {
+        if (!fader.hasPointerCapture(ev.pointerId)) return;
+        ev.preventDefault();
+        applyPointer(ev);
+      });
+      const endDrag = (ev) => {
+        if (fader.hasPointerCapture(ev.pointerId)) fader.releasePointerCapture(ev.pointerId);
+        fader.classList.remove("dragging");
+      };
+      fader.addEventListener("pointerup", endDrag);
+      fader.addEventListener("pointercancel", endDrag);
+      fader.addEventListener("keydown", (ev) => {
+        const track = engine.tracks.find((t) => t.id === id);
+        if (!track) return;
+        const current = Math.round(track.volume * 100);
+        if (ev.key === "ArrowUp" || ev.key === "ArrowRight") {
+          ev.preventDefault();
+          setTrackVolume(id, current + 1);
+        } else if (ev.key === "ArrowDown" || ev.key === "ArrowLeft") {
+          ev.preventDefault();
+          setTrackVolume(id, current - 1);
+        } else if (ev.key === "Home") {
+          ev.preventDefault();
+          setTrackVolume(id, 100);
+        } else if (ev.key === "End") {
+          ev.preventDefault();
+          setTrackVolume(id, 0);
+        }
+      });
+    });
+  }
+
   function bindChannelEvents() {
     els.channelRack.querySelectorAll("[data-vol]").forEach((el) => {
       el.addEventListener("input", () => setTrackVolume(el.getAttribute("data-vol"), Number(el.value)));
     });
+    bindVerticalFaders();
     els.channelRack.querySelectorAll("[data-vol-up]").forEach((el) => {
       el.addEventListener("click", () => {
         const id = el.getAttribute("data-vol-up");
@@ -1105,7 +1181,11 @@
     els.masterVuFill.style.width = Math.round((engine.masterLevel || 0) * 100) + "%";
     engine.tracks.forEach((track) => {
       const fill = document.querySelector(`[data-vu="${track.id}"]`);
-      if (fill) fill.style.width = Math.round((engine.levels[track.id] || 0) * 100) + "%";
+      if (fill) {
+        const pct = Math.round((engine.levels[track.id] || 0) * 100) + "%";
+        fill.style.width = pct;
+        fill.style.height = pct;
+      }
     });
     updatePlayhead();
     drawAmbientPad();
