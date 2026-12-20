@@ -1,7 +1,20 @@
 (function () {
   const engine = new MixerEngine();
-  const { PRESETS, PRESET_ORDER } = window.StudioPatterns;
+  const {
+    PRESETS,
+    PRESET_ORDER,
+    SEQ_DRUMS,
+    SEQ_SCALES,
+    SEQ_SCALE_ORDER,
+    SEQ_VOICES,
+    KEYS_VOICES,
+    ASSIGN_TARGETS,
+  } = window.StudioPatterns;
   const SAVE_KEY = "michaels-studio-mixer-saves";
+  const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+  const KEY_SHORTCUTS = {
+    KeyA: 0, KeyW: 1, KeyS: 2, KeyE: 3, KeyD: 4, KeyF: 5, KeyT: 6, KeyG: 7, KeyY: 8, KeyH: 9, KeyU: 10, KeyJ: 11, KeyK: 12, KeyO: 13, KeyL: 14,
+  };
 
   const els = {
     presetRow: document.getElementById("presetRow"),
@@ -38,10 +51,63 @@
     exportStatus: document.getElementById("exportStatus"),
     dur41: document.getElementById("dur41"),
     dur70: document.getElementById("dur70"),
+    btnSteps16: document.getElementById("btnSteps16"),
+    btnSteps32: document.getElementById("btnSteps32"),
+    btnClearBeat: document.getElementById("btnClearBeat"),
+    btnClearMelody: document.getElementById("btnClearMelody"),
+    btnQuickFill: document.getElementById("btnQuickFill"),
+    scaleSelect: document.getElementById("scaleSelect"),
+    voiceSelect: document.getElementById("voiceSelect"),
+    assignSelect: document.getElementById("assignSelect"),
+    beatGrid: document.getElementById("beatGrid"),
+    melodyGrid: document.getElementById("melodyGrid"),
+    seqStatus: document.getElementById("seqStatus"),
+    btnModeBeatbox: document.getElementById("btnModeBeatbox"),
+    btnModeDotDash: document.getElementById("btnModeDotDash"),
+    btnOverwrite: document.getElementById("btnOverwrite"),
+    btnLayer: document.getElementById("btnLayer"),
+    btnDotBeat: document.getElementById("btnDotBeat"),
+    btnDotMelody: document.getElementById("btnDotMelody"),
+    assignRow: document.getElementById("assignRow"),
+    sendTakeRow: document.getElementById("sendTakeRow"),
+    btnRecordBeat: document.getElementById("btnRecordBeat"),
+    btnReanalyze: document.getElementById("btnReanalyze"),
+    btnHearTake: document.getElementById("btnHearTake"),
+    sensitivity: document.getElementById("sensitivity"),
+    sensitivityValue: document.getElementById("sensitivityValue"),
+    sensDown: document.getElementById("sensDown"),
+    sensUp: document.getElementById("sensUp"),
+    countIn: document.getElementById("countIn"),
+    recordProgress: document.getElementById("recordProgress"),
+    micLevel: document.getElementById("micLevel"),
+    voiceStatus: document.getElementById("voiceStatus"),
+    btnLiveRecord: document.getElementById("btnLiveRecord"),
+    drumPads: document.getElementById("drumPads"),
+    keysVoiceRow: document.getElementById("keysVoiceRow"),
+    btnOctaveDown: document.getElementById("btnOctaveDown"),
+    btnOctaveUp: document.getElementById("btnOctaveUp"),
+    octaveReadout: document.getElementById("octaveReadout"),
+    btnScaleHighlight: document.getElementById("btnScaleHighlight"),
+    btnScaleOnly: document.getElementById("btnScaleOnly"),
+    keyboard: document.getElementById("keyboard"),
   };
 
   let pendingTrackId = null;
   let lastBeatIndex = -1;
+  let lastSeqStep = -1;
+  let fillIndex = 0;
+  let assignTarget = "drums";
+  let voiceMode = "beatbox";
+  let overwriteTake = true;
+  let dotDashTarget = "beat";
+  let liveRecord = false;
+  let octaveShift = 0;
+  let scaleHighlight = true;
+  let scaleOnly = false;
+  let lastTake = null;
+  let lastAnalysis = null;
+  let recording = false;
+  let recState = null;
 
   function volLabel(gain) {
     return Math.round(gain * 100) + "% · " + StudioAudio.dbFromGain(gain);
@@ -77,13 +143,21 @@
     });
   }
 
+  function currentScale() {
+    return SEQ_SCALES[engine.sequencer.scale] || SEQ_SCALES.cMinor;
+  }
+
+  function scalePitchClasses() {
+    return currentScale().notes.map((n) => n % 12);
+  }
+
   function renderPresets() {
     els.presetRow.innerHTML = "";
     PRESET_ORDER.forEach((id) => {
       const preset = PRESETS[id];
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "btn preset" + (engine.presetId === id ? " on" : "");
+      btn.className = "btn preset" + (!engine.blankActive && engine.presetId === id ? " on" : "");
       btn.textContent = preset.name + " (120 BPM)";
       btn.setAttribute("data-preset", id);
       btn.addEventListener("click", () => {
@@ -93,16 +167,35 @@
         syncMasterControls();
         renderPresets();
         renderChannels();
+        renderSequencer();
         if (wasPlaying) engine.play();
       });
       els.presetRow.appendChild(btn);
     });
+    const blank = document.createElement("button");
+    blank.type = "button";
+    blank.className = "btn preset blank" + (engine.blankActive ? " on" : "");
+    blank.id = "btnBlankMix";
+    blank.textContent = "Blank Mix";
+    blank.addEventListener("click", () => {
+      const wasPlaying = engine.playing;
+      engine.stop();
+      engine.blankMix();
+      syncMasterControls();
+      renderPresets();
+      renderChannels();
+      renderSequencer();
+      els.seqStatus.textContent = "Blank Mix: built-in stems are muted and every sequencer grid is clear. Tap a preset anytime to bring the styles back.";
+      if (wasPlaying) engine.play();
+    });
+    els.presetRow.appendChild(blank);
   }
 
   function channelHtml(track) {
     const bpm = engine.effectiveBpm(track);
+    const seq = !!track.sequencer;
     return `
-      <article class="channel${track.custom ? " custom" : ""}" data-track="${track.id}">
+      <article class="channel${track.custom ? " custom" : ""}${seq ? " sequencer" : ""}" data-track="${track.id}">
         <div class="channel-accent" style="background:${track.color}"></div>
         <div class="channel-head">
           <h3>${track.name}</h3>
@@ -134,6 +227,7 @@
             <span>Track BPM</span>
             <strong data-bpm-label="${track.id}">${bpm}</strong>
           </div>
+          ${seq ? `<p class="hint">Follows Master BPM</p>` : `
           <div class="nudge-group">
             <button type="button" class="btn nudge" data-bpm-down="${track.id}" aria-label="Decrease ${track.name} BPM">−</button>
             <input type="range" min="60" max="180" step="1" value="${track.bpm}" data-bpm="${track.id}" aria-label="${track.name} BPM" />
@@ -143,17 +237,18 @@
             <button type="button" class="btn toggle${track.locked && engine.masterSync ? " on" : ""}" data-lock="${track.id}">
               ${track.locked && engine.masterSync ? "Locked to Master" : "Independent Tempo"}
             </button>
-          </div>
+          </div>`}
         </div>
         <div class="ms-row">
           <button type="button" class="btn mute${track.mute ? " on" : ""}" data-mute="${track.id}" aria-pressed="${track.mute}">M</button>
           <button type="button" class="btn solo${track.solo ? " on" : ""}" data-solo="${track.id}" aria-pressed="${track.solo}">S</button>
         </div>
+        ${seq ? `<p class="file-name">Playing your sequenced pattern</p>` : `
         <div class="file-row">
           <button type="button" class="btn" data-import="${track.id}">Load WAV/MP3</button>
           ${track.custom ? "" : `<button type="button" class="btn" data-synth="${track.id}">Use Synth</button>`}
         </div>
-        <p class="file-name">${track.source === "file" && track.fileName ? "File: " + track.fileName : track.custom ? "No file loaded yet" : "Playing original synth stem"}</p>
+        <p class="file-name">${track.source === "file" && track.fileName ? "File: " + track.fileName : track.custom ? "No file loaded yet" : "Playing original synth stem"}</p>`}
       </article>
     `;
   }
@@ -177,7 +272,7 @@
 
   function setTrackBpm(id, bpm) {
     const track = engine.tracks.find((t) => t.id === id);
-    if (!track) return;
+    if (!track || track.sequencer) return;
     track.bpm = Math.max(60, Math.min(180, bpm));
     if (engine.masterSync && track.locked) {
       track.locked = false;
@@ -272,6 +367,438 @@
     });
   }
 
+  function fillSelects() {
+    els.scaleSelect.innerHTML = SEQ_SCALE_ORDER.map((id) => `<option value="${id}">${SEQ_SCALES[id].name}</option>`).join("");
+    els.voiceSelect.innerHTML = SEQ_VOICES.map((v) => `<option value="${v.id}">${v.name}</option>`).join("");
+    els.assignSelect.innerHTML = ASSIGN_TARGETS.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
+    els.scaleSelect.value = engine.sequencer.scale;
+    els.voiceSelect.value = engine.sequencer.voice;
+    els.assignSelect.value = assignTarget;
+  }
+
+  function renderAssignButtons() {
+    const paint = (row, send) => {
+      row.innerHTML = "";
+      ASSIGN_TARGETS.forEach((target) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn assign" + (!send && assignTarget === target.id ? " on" : "");
+        btn.textContent = send ? "Send Take To " + target.name : target.name;
+        btn.setAttribute(send ? "data-send" : "data-assign", target.id);
+        btn.addEventListener("click", () => {
+          if (send) sendTakeTo(target.id);
+          else setAssignTarget(target.id);
+        });
+        row.appendChild(btn);
+      });
+    };
+    paint(els.assignRow, false);
+    paint(els.sendTakeRow, true);
+  }
+
+  function setAssignTarget(id) {
+    assignTarget = id;
+    els.assignSelect.value = id;
+    renderAssignButtons();
+  }
+
+  function renderBeatGrid() {
+    const steps = engine.sequencer.steps;
+    const play = engine.currentSeqStep();
+    let html = `<div class="seq-grid beat" style="--steps:${steps}">`;
+    html += `<div class="seq-label"></div>`;
+    for (let s = 0; s < steps; s++) html += `<div class="seq-num${s % 4 === 0 ? " group" : ""}${play === s ? " play" : ""}">${(s % 4) + 1}</div>`;
+    SEQ_DRUMS.forEach((drum) => {
+      html += `<div class="seq-label">${drum.name}</div>`;
+      for (let s = 0; s < steps; s++) {
+        const on = engine.sequencer.beat[drum.id][s] > 0;
+        html += `<button type="button" class="seq-cell${on ? " on" : ""}${s % 4 === 0 ? " group" : ""}${play === s ? " play" : ""}" data-beat="${drum.id}" data-step="${s}" aria-pressed="${on}" aria-label="${drum.name} step ${s + 1}"></button>`;
+      }
+    });
+    html += `</div>`;
+    els.beatGrid.innerHTML = html;
+    els.beatGrid.querySelectorAll("[data-beat]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        engine.toggleBeatCell(btn.getAttribute("data-beat"), Number(btn.getAttribute("data-step")));
+        renderBeatGrid();
+      });
+    });
+  }
+
+  function renderMelodyGrid() {
+    const steps = engine.sequencer.steps;
+    const notes = currentScale().notes;
+    const play = engine.currentSeqStep();
+    let html = `<div class="seq-grid melody" style="--steps:${steps}">`;
+    html += `<div class="seq-label"></div>`;
+    for (let s = 0; s < steps; s++) html += `<div class="seq-num${s % 4 === 0 ? " group" : ""}${play === s ? " play" : ""}">${(s % 4) + 1}</div>`;
+    notes.forEach((midi) => {
+      html += `<div class="seq-label">${NOTE_NAMES[midi % 12]}</div>`;
+      for (let s = 0; s < steps; s++) {
+        const cell = engine.sequencer.melody[s];
+        const on = cell && cell.midi === midi;
+        html += `<button type="button" class="seq-cell note${on ? " on" : ""}${s % 4 === 0 ? " group" : ""}${play === s ? " play" : ""}" data-midi="${midi}" data-step="${s}" aria-pressed="${!!on}" aria-label="Melody ${NOTE_NAMES[midi % 12]} step ${s + 1}"></button>`;
+      }
+    });
+    html += `</div>`;
+    els.melodyGrid.innerHTML = html;
+    els.melodyGrid.querySelectorAll("[data-midi]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        engine.setMelodyCell(Number(btn.getAttribute("data-step")), Number(btn.getAttribute("data-midi")));
+        renderMelodyGrid();
+      });
+    });
+  }
+
+  function renderSequencer() {
+    els.btnSteps16.classList.toggle("on", engine.sequencer.steps === 16);
+    els.btnSteps32.classList.toggle("on", engine.sequencer.steps === 32);
+    els.btnSteps16.setAttribute("aria-pressed", String(engine.sequencer.steps === 16));
+    els.btnSteps32.setAttribute("aria-pressed", String(engine.sequencer.steps === 32));
+    els.scaleSelect.value = engine.sequencer.scale;
+    els.voiceSelect.value = engine.sequencer.voice;
+    renderBeatGrid();
+    renderMelodyGrid();
+    renderKeyboard();
+  }
+
+  function updatePlayhead() {
+    const step = engine.currentSeqStep();
+    if (step === lastSeqStep) return;
+    lastSeqStep = step;
+    document.querySelectorAll(".seq-cell, .seq-num").forEach((el) => el.classList.remove("play"));
+    if (step < 0) return;
+    document.querySelectorAll(`.seq-cell[data-step="${step}"], .seq-num`).forEach((el, idx) => {
+      if (el.classList.contains("seq-num")) {
+        const nums = els.beatGrid.querySelectorAll(".seq-num");
+        const mnums = els.melodyGrid.querySelectorAll(".seq-num");
+        if (nums[step]) nums[step].classList.add("play");
+        if (mnums[step]) mnums[step].classList.add("play");
+      } else {
+        el.classList.add("play");
+      }
+    });
+  }
+
+  function renderKeysVoices() {
+    els.keysVoiceRow.innerHTML = "";
+    SEQ_VOICES.forEach((voice) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn toggle" + (engine.sequencer.liveVoice === voice.id ? " on" : "");
+      btn.textContent = voice.name;
+      btn.setAttribute("data-live-voice", voice.id);
+      btn.addEventListener("click", () => {
+        engine.sequencer.liveVoice = voice.id;
+        if (KEYS_VOICES.indexOf(voice.id) >= 0) engine.sequencer.keysVoice = voice.id;
+        if (voice.id === "bass" || voice.id === "brass" || voice.id === "pads" || KEYS_VOICES.indexOf(voice.id) >= 0) {
+          engine.sequencer.voice = voice.id;
+          els.voiceSelect.value = voice.id;
+        }
+        renderKeysVoices();
+      });
+      els.keysVoiceRow.appendChild(btn);
+    });
+  }
+
+  function keyboardNotes() {
+    const start = 60 + octaveShift * 12;
+    const notes = [];
+    for (let i = 0; i < 18; i++) notes.push(start + i);
+    if (!scaleOnly) return notes;
+    const pcs = scalePitchClasses();
+    return notes.filter((n) => pcs.indexOf(n % 12) >= 0);
+  }
+
+  function renderKeyboard() {
+    const notes = keyboardNotes();
+    const pcs = scalePitchClasses();
+    els.keyboard.innerHTML = "";
+    els.keyboard.classList.toggle("scale-only", scaleOnly);
+    notes.forEach((midi) => {
+      const btn = document.createElement("button");
+      const black = [1, 3, 6, 8, 10].indexOf(midi % 12) >= 0;
+      const inScale = pcs.indexOf(midi % 12) >= 0;
+      btn.type = "button";
+      btn.className = "key" + (black && !scaleOnly ? " black" : " white") + (scaleHighlight && inScale ? " in-scale" : "");
+      btn.textContent = NOTE_NAMES[midi % 12];
+      btn.setAttribute("data-key", String(midi));
+      const down = (ev) => {
+        ev.preventDefault();
+        pressKey(midi, btn);
+      };
+      const up = () => releaseKey(midi, btn);
+      btn.addEventListener("pointerdown", down);
+      btn.addEventListener("pointerup", up);
+      btn.addEventListener("pointerleave", up);
+      btn.addEventListener("pointercancel", up);
+      els.keyboard.appendChild(btn);
+    });
+    els.octaveReadout.textContent = "Octave " + (octaveShift > 0 ? "+" : "") + octaveShift;
+    els.btnScaleHighlight.classList.toggle("on", scaleHighlight);
+    els.btnScaleOnly.classList.toggle("on", scaleOnly);
+  }
+
+  function liveInstrument() {
+    const voice = engine.sequencer.liveVoice;
+    if (voice === "bass") return "bass";
+    if (voice === "brass") return "horns";
+    if (voice === "pads") return "pads";
+    return voice;
+  }
+
+  function currentRecordStep() {
+    if (!engine.playing) return -1;
+    const step = engine.currentSeqStep();
+    return step < 0 ? 0 : step;
+  }
+
+  async function pressKey(midi, btn) {
+    if (btn) btn.classList.add("held");
+    const instrument = liveInstrument();
+    await engine.startLiveNote(instrument, midi, 0.9);
+    if (liveRecord && engine.playing) {
+      const step = currentRecordStep();
+      if (instrument === "bass" || instrument === "horns" || instrument === "pads") engine.writeLiveNote(instrument, midi, step);
+      else {
+        engine.sequencer.keysVoice = KEYS_VOICES.indexOf(instrument) >= 0 ? instrument : engine.sequencer.keysVoice;
+        engine.writeLiveNote("keys", midi, step);
+        engine.writeLiveNote("melody", midi, step);
+      }
+      renderMelodyGrid();
+    }
+  }
+
+  function releaseKey(midi, btn) {
+    if (btn) btn.classList.remove("held");
+    engine.stopLiveNote(liveInstrument(), midi);
+  }
+
+  async function tapPad(kind) {
+    await engine.playDrumNow(kind, 0.95);
+    if (liveRecord && engine.playing) {
+      engine.writeLiveDrum(kind, currentRecordStep());
+      renderBeatGrid();
+    }
+  }
+
+  function setVoiceMode(mode) {
+    voiceMode = mode;
+    els.btnModeBeatbox.classList.toggle("on", mode === "beatbox");
+    els.btnModeDotDash.classList.toggle("on", mode === "dotdash");
+    els.btnModeBeatbox.setAttribute("aria-pressed", String(mode === "beatbox"));
+    els.btnModeDotDash.setAttribute("aria-pressed", String(mode === "dotdash"));
+    if (lastTake) reanalyzeTake(true);
+  }
+
+  function setOverwrite(on) {
+    overwriteTake = on;
+    els.btnOverwrite.classList.toggle("on", on);
+    els.btnLayer.classList.toggle("on", !on);
+    els.btnOverwrite.setAttribute("aria-pressed", String(on));
+    els.btnLayer.setAttribute("aria-pressed", String(!on));
+  }
+
+  function setDotDashTarget(target) {
+    dotDashTarget = target;
+    els.btnDotBeat.classList.toggle("on", target === "beat");
+    els.btnDotMelody.classList.toggle("on", target === "melody");
+    if (lastTake && voiceMode === "dotdash") reanalyzeTake(true);
+  }
+
+  function applyAnalysis(analysis, instrument) {
+    const target = instrument || assignTarget;
+    const scale = currentScale();
+    if (voiceMode === "dotdash" && dotDashTarget === "melody" && target === "drums") {
+      const mapped = StudioVoiceBeat.applyHitsToBeat(analysis.hits, {
+        mode: "dotdash",
+        target: "melody",
+        steps: engine.sequencer.steps,
+        overwrite: overwriteTake,
+        existingMelody: engine.sequencer.melody,
+        scale,
+      });
+      engine.sequencer.melody = mapped.melody;
+    } else if (target === "drums") {
+      const mapped = StudioVoiceBeat.applyHitsToBeat(analysis.hits, {
+        mode: voiceMode,
+        target: "beat",
+        steps: engine.sequencer.steps,
+        overwrite: overwriteTake,
+        existingBeat: engine.sequencer.beat,
+        scale,
+      });
+      engine.sequencer.beat = mapped.beat;
+    } else {
+      const mapped = StudioVoiceBeat.applyHitsToInstrument(analysis.hits, {
+        instrument: target,
+        mode: voiceMode,
+        steps: engine.sequencer.steps,
+        overwrite: overwriteTake,
+        existingPart: engine.sequencer.parts[target],
+        scale,
+      });
+      engine.sequencer.parts[target] = mapped.part;
+    }
+    renderSequencer();
+  }
+
+  function analyzeLastTake() {
+    if (!lastTake) return null;
+    lastAnalysis = StudioVoiceBeat.analyzeTake(lastTake.samples, {
+      sampleRate: lastTake.sampleRate,
+      bpm: engine.masterBpm,
+      steps: engine.sequencer.steps,
+      sensitivity: Number(els.sensitivity.value),
+      mode: voiceMode,
+    });
+    return lastAnalysis;
+  }
+
+  async function reanalyzeTake(playAfter) {
+    const analysis = analyzeLastTake();
+    if (!analysis) {
+      els.voiceStatus.textContent = "Record a vocal take first, then re-analyze or send it to an instrument.";
+      return;
+    }
+    applyAnalysis(analysis, assignTarget);
+    els.voiceStatus.textContent = "Re-analyzed " + analysis.hits.length + " hits in " + (voiceMode === "dotdash" ? "Dot-Dash" : "Beatbox") + " Mode onto " + assignTarget + ".";
+    if (playAfter) {
+      engine.stop();
+      await engine.play();
+    }
+  }
+
+  async function sendTakeTo(instrument) {
+    setAssignTarget(instrument);
+    const analysis = analyzeLastTake();
+    if (!analysis) {
+      els.voiceStatus.textContent = "Record a vocal take first, then send it to an instrument.";
+      return;
+    }
+    applyAnalysis(analysis, instrument);
+    els.voiceStatus.textContent = "Sent the last take to " + instrument + " without erasing the other instrument layers.";
+    engine.stop();
+    await engine.play();
+  }
+
+  function micErrorMessage(err) {
+    const name = err && err.name;
+    if (!window.isSecureContext) {
+      return "Microphone recording needs a secure page. Open the mixer with https, or use localhost while testing.";
+    }
+    if (name === "NotAllowedError" || name === "PermissionDeniedError") {
+      return "Microphone access was blocked. On iPhone, open Settings, then Safari, then Microphone, and allow this site. On Windows Chrome, click the lock icon in the address bar and allow the microphone. Then tap Record Vocal Beat again.";
+    }
+    if (name === "NotFoundError") {
+      return "No microphone was found. Plug in or enable a mic, or use the Live Drum Pads instead.";
+    }
+    return "The microphone could not start. Check permission, then try again, or tap the Live Drum Pads.";
+  }
+
+  async function recordVocalBeat() {
+    if (recording) return;
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      els.voiceStatus.textContent = micErrorMessage({ name: "NotFoundError" });
+      return;
+    }
+    recording = true;
+    els.btnRecordBeat.disabled = true;
+    try {
+      await engine.ensureContext();
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false },
+      });
+      const ctx = engine.ctx;
+      const source = ctx.createMediaStreamSource(stream);
+      const analyser = ctx.createAnalyser();
+      analyser.fftSize = 512;
+      source.connect(analyser);
+      const proc = ctx.createScriptProcessor(4096, 1, 1);
+      const mute = ctx.createGain();
+      mute.gain.value = 0;
+      const chunks = [];
+      proc.onaudioprocess = (ev) => {
+        chunks.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
+        const data = new Uint8Array(analyser.fftSize);
+        analyser.getByteTimeDomainData(data);
+        let sum = 0;
+        for (let i = 0; i < data.length; i++) {
+          const v = (data[i] - 128) / 128;
+          sum += v * v;
+        }
+        els.micLevel.style.width = Math.min(100, Math.round(Math.sqrt(sum / data.length) * 220)) + "%";
+      };
+      source.connect(proc);
+      proc.connect(mute);
+      mute.connect(ctx.destination);
+
+      const beatDur = 60 / engine.masterBpm;
+      els.voiceStatus.textContent = "Count-in: listen for 1, 2, 3, 4.";
+      for (let i = 1; i <= 4; i++) {
+        els.countIn.textContent = String(i);
+        engine.playClick(ctx.currentTime + 0.02, i === 1);
+        await wait(beatDur * 1000);
+      }
+      els.countIn.textContent = "GO";
+      chunks.length = 0;
+      const bars = engine.sequencer.steps === 32 ? 2 : 1;
+      const recMs = bars * 4 * beatDur * 1000;
+      const started = performance.now();
+      els.voiceStatus.textContent = "Recording… speak your rhythm now.";
+      await new Promise((resolve) => {
+        const tick = () => {
+          const p = Math.min(1, (performance.now() - started) / recMs);
+          els.recordProgress.style.width = Math.round(p * 100) + "%";
+          if (p >= 1) resolve();
+          else requestAnimationFrame(tick);
+        };
+        tick();
+      });
+
+      proc.disconnect();
+      source.disconnect();
+      stream.getTracks().forEach((t) => t.stop());
+      const length = chunks.reduce((n, c) => n + c.length, 0);
+      const samples = new Float32Array(length);
+      let offset = 0;
+      chunks.forEach((c) => {
+        samples.set(c, offset);
+        offset += c.length;
+      });
+      lastTake = { samples, sampleRate: ctx.sampleRate };
+      els.countIn.textContent = "Done";
+      els.recordProgress.style.width = "100%";
+      await reanalyzeTake(true);
+    } catch (err) {
+      els.voiceStatus.textContent = micErrorMessage(err);
+      els.countIn.textContent = "Ready";
+    } finally {
+      recording = false;
+      els.btnRecordBeat.disabled = false;
+      els.micLevel.style.width = "0%";
+    }
+  }
+
+  function wait(ms) {
+    return new Promise((resolve) => setTimeout(resolve, ms));
+  }
+
+  async function hearTake() {
+    if (!lastTake) {
+      els.voiceStatus.textContent = "No voice take yet. Record a vocal beat first.";
+      return;
+    }
+    await engine.ensureContext();
+    const buf = engine.ctx.createBuffer(1, lastTake.samples.length, lastTake.sampleRate);
+    buf.getChannelData(0).set(lastTake.samples);
+    const src = engine.ctx.createBufferSource();
+    src.buffer = buf;
+    src.connect(engine.graph.master);
+    src.start();
+    els.voiceStatus.textContent = "Playing your last voice take.";
+  }
+
   function syncMasterControls() {
     els.masterBpm.value = String(engine.masterBpm);
     els.masterBpmValue.textContent = String(engine.masterBpm);
@@ -319,6 +846,7 @@
       const fill = document.querySelector(`[data-vu="${track.id}"]`);
       if (fill) fill.style.width = Math.round((engine.levels[track.id] || 0) * 100) + "%";
     });
+    updatePlayhead();
   }
 
   engine.onTick = updateTransportUi;
@@ -397,8 +925,11 @@
     }
     engine.restoreSnapshot(saves[idx].snap);
     syncMasterControls();
+    fillSelects();
     renderPresets();
     renderChannels();
+    renderSequencer();
+    renderKeysVoices();
     els.mixStatus.textContent = "Loaded “" + saves[idx].name + "”.";
   });
 
@@ -440,16 +971,122 @@
     }
   });
 
+  els.btnSteps16.addEventListener("click", () => {
+    engine.sequencer.steps = 16;
+    renderSequencer();
+  });
+  els.btnSteps32.addEventListener("click", () => {
+    engine.sequencer.steps = 32;
+    renderSequencer();
+  });
+  els.btnClearBeat.addEventListener("click", () => {
+    engine.clearBeatGrid();
+    renderBeatGrid();
+  });
+  els.btnClearMelody.addEventListener("click", () => {
+    engine.clearMelodyGrid();
+    renderMelodyGrid();
+  });
+  els.btnQuickFill.addEventListener("click", () => {
+    const grooves = ["boom", "four", "funk"];
+    engine.applyQuickFill(grooves[fillIndex % grooves.length]);
+    fillIndex += 1;
+    renderBeatGrid();
+    els.seqStatus.textContent = "Loaded a Quick Fill groove. Tap any step to tweak it.";
+  });
+  els.scaleSelect.addEventListener("change", () => {
+    engine.sequencer.scale = els.scaleSelect.value;
+    renderSequencer();
+  });
+  els.voiceSelect.addEventListener("change", () => {
+    engine.sequencer.voice = els.voiceSelect.value;
+    if (KEYS_VOICES.indexOf(engine.sequencer.voice) >= 0) engine.sequencer.keysVoice = engine.sequencer.voice;
+    engine.sequencer.liveVoice = engine.sequencer.voice;
+    renderKeysVoices();
+  });
+  els.assignSelect.addEventListener("change", () => setAssignTarget(els.assignSelect.value));
+  els.btnModeBeatbox.addEventListener("click", () => setVoiceMode("beatbox"));
+  els.btnModeDotDash.addEventListener("click", () => setVoiceMode("dotdash"));
+  els.btnOverwrite.addEventListener("click", () => setOverwrite(true));
+  els.btnLayer.addEventListener("click", () => setOverwrite(false));
+  els.btnDotBeat.addEventListener("click", () => setDotDashTarget("beat"));
+  els.btnDotMelody.addEventListener("click", () => setDotDashTarget("melody"));
+  els.btnRecordBeat.addEventListener("click", () => recordVocalBeat());
+  els.btnReanalyze.addEventListener("click", () => reanalyzeTake(true));
+  els.btnHearTake.addEventListener("click", () => hearTake());
+  function setSensitivity(v) {
+    els.sensitivity.value = String(Math.max(10, Math.min(95, v)));
+    els.sensitivityValue.textContent = els.sensitivity.value;
+    if (lastTake) reanalyzeTake(false);
+  }
+  els.sensitivity.addEventListener("input", () => setSensitivity(Number(els.sensitivity.value)));
+  els.sensDown.addEventListener("click", () => setSensitivity(Number(els.sensitivity.value) - 5));
+  els.sensUp.addEventListener("click", () => setSensitivity(Number(els.sensitivity.value) + 5));
+  els.btnLiveRecord.addEventListener("click", () => {
+    liveRecord = !liveRecord;
+    els.btnLiveRecord.classList.toggle("on", liveRecord);
+    els.btnLiveRecord.setAttribute("aria-pressed", String(liveRecord));
+    els.btnLiveRecord.textContent = liveRecord ? "Live Record to Grid On" : "Live Record to Grid";
+  });
+  els.drumPads.querySelectorAll("[data-pad]").forEach((btn) => {
+    btn.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      tapPad(btn.getAttribute("data-pad"));
+    });
+  });
+  els.btnOctaveDown.addEventListener("click", () => {
+    octaveShift = Math.max(-2, octaveShift - 1);
+    renderKeyboard();
+  });
+  els.btnOctaveUp.addEventListener("click", () => {
+    octaveShift = Math.min(2, octaveShift + 1);
+    renderKeyboard();
+  });
+  els.btnScaleHighlight.addEventListener("click", () => {
+    scaleHighlight = !scaleHighlight;
+    renderKeyboard();
+  });
+  els.btnScaleOnly.addEventListener("click", () => {
+    scaleOnly = !scaleOnly;
+    renderKeyboard();
+  });
+
   document.addEventListener("keydown", (e) => {
     if (e.code === "Space" && e.target === document.body) {
       e.preventDefault();
       if (engine.playing) engine.pause();
       else engine.play();
+      return;
+    }
+    if (e.repeat) return;
+    if (e.code === "KeyZ") {
+      octaveShift = Math.max(-2, octaveShift - 1);
+      renderKeyboard();
+      return;
+    }
+    if (e.code === "KeyX") {
+      octaveShift = Math.min(2, octaveShift + 1);
+      renderKeyboard();
+      return;
+    }
+    if (KEY_SHORTCUTS[e.code] != null && e.target === document.body) {
+      const midi = 60 + octaveShift * 12 + KEY_SHORTCUTS[e.code];
+      pressKey(midi);
+    }
+  });
+  document.addEventListener("keyup", (e) => {
+    if (KEY_SHORTCUTS[e.code] != null) {
+      const midi = 60 + octaveShift * 12 + KEY_SHORTCUTS[e.code];
+      releaseKey(midi);
     }
   });
 
+  fillSelects();
+  renderAssignButtons();
   renderPresets();
   renderChannels();
+  renderSequencer();
+  renderKeysVoices();
   syncMasterControls();
   refreshSavedSelect();
   updateTransportUi();
@@ -465,10 +1102,36 @@
       renderPresets();
       renderChannels();
     },
+    blankMix: () => {
+      engine.blankMix();
+      renderPresets();
+      renderChannels();
+      renderSequencer();
+    },
     setTrackVolume,
     setTrackBpm,
     exportWav: (sec) => engine.renderWav(sec || engine.exportDuration),
     getLevels: () => ({ master: engine.masterLevel, tracks: { ...engine.levels }, playing: engine.playing }),
     snapshot: () => engine.snapshot(),
+    analyzeSynthetic: (kind, mode) => {
+      const take = StudioVoiceBeat.makeSyntheticTake(kind, { bpm: engine.masterBpm, steps: engine.sequencer.steps });
+      lastTake = take;
+      return StudioVoiceBeat.analyzeTake(take.samples, {
+        sampleRate: take.sampleRate,
+        bpm: take.bpm,
+        steps: take.steps,
+        sensitivity: 55,
+        mode: mode || (kind === "dotdash" ? "dotdash" : "beatbox"),
+        latencySec: take.latencySec,
+      });
+    },
+    applyLastAnalysis: (instrument) => {
+      if (!lastAnalysis && lastTake) analyzeLastTake();
+      if (lastAnalysis) applyAnalysis(lastAnalysis, instrument || assignTarget);
+      return engine.cloneSequencer();
+    },
+    setLastTake: (take) => {
+      lastTake = take;
+    },
   };
 })();
