@@ -13,12 +13,13 @@ An arthritis-friendly, recording-engineer-style multi-track console for shaping 
 - Speak a Beat: microphone count-in, Beatbox Mode, Dot-Dash Mode, sensitivity, and re-analyze
 - Assign a vocal rhythm to Drums, Bass, Rhodes & Keys, Horns, Pads, Percussion, or any stacked instrument track
 - Live Drum Pads in a 4×2 grid for all 8 Beat Grid voices, plus an on-screen keyboard with Piano, Organ, Synth, Harpsichord, Rhodes, Bass, Horns, Pads, Marimba, Saxophone, Trumpet, Vibraphone, and Plucked Guitar
+- Ambient Wave Pad: Warm Organ, Analog Synth, Lush Pad, Ambient Strings, Space Choir, and Goa Trance voices on a glowing XY square. Drag up/down for seamless pitch waves and left/right for analog filter shimmer. Hold Tone, Smooth vs Scale Glide, optional Trance Pulse locked to Master BPM, and Record Wave loops of 2, 4, or 8 bars that replay with the mix
 - Import WAV/MP3 files onto any track or as an added custom track
 - Large volume faders, per-track BPM, mute/solo, and live VU meters
 - Master BPM Sync Lock at 120 BPM, with per-track unlock
-- Named mix save/load in `localStorage`, including all 8 Beat Grid rows, stacked instrument tracks, voices, sustain, and drive. Older 4-row drum mixes still load cleanly.
+- Named mix save/load in `localStorage`, including all 8 Beat Grid rows, stacked instrument tracks, voices, sustain, drive, and Ambient Wave state. Older mixes still load cleanly.
 - Play / Pause / Stop / Loop, beat counter, and a 0.5s photo-cut flash
-- Export the current mix, including stacked instruments, tied notes, and drive, to a normalized WAV (41s or 70s)
+- Export the current mix, including stacked instruments, tied notes, drive, and recorded Ambient Wave pitch/filter automation, to a normalized WAV (41s or 70s)
 
 ## Run locally
 

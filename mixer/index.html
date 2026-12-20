@@ -165,6 +165,52 @@
       <div class="assign-row" id="sendTakeRow"></div>
     </section>
 
+    <section class="ambient-panel" aria-label="Ambient Wave Pad">
+      <div class="panel-head">
+        <h2>Ambient Wave Pad</h2>
+        <p class="hint">Pick a voice and root note, then drag the glowing puck. Up and down glide the pitch as one seamless wave. Left and right open the analog filter from deep warmth to airy resonant shimmer. Record a loop and it plays back with your drums and instrument tracks.</p>
+      </div>
+      <div class="ambient-layout">
+        <div class="ambient-pad-wrap">
+          <div class="ambient-pad" id="ambientPad" role="application" aria-label="Ambient wave XY pad. Drag up and down for pitch, left and right for filter shimmer.">
+            <canvas id="ambientCanvas" width="640" height="640"></canvas>
+            <div class="ambient-readout" id="ambientReadout">C3 · 130.8 Hz · Shimmer 50%</div>
+          </div>
+          <div class="progress-track ambient-progress" aria-label="Wave loop progress">
+            <div class="progress-fill" id="ambientProgress"></div>
+          </div>
+        </div>
+        <div class="ambient-controls">
+          <div class="ambient-voice-row" id="ambientVoiceRow"></div>
+          <div class="seq-toolbar">
+            <label class="select-label" for="ambientRoot">Root Note
+              <select id="ambientRoot"></select>
+            </label>
+            <label class="select-label" for="ambientRange">Range
+              <select id="ambientRange"></select>
+            </label>
+          </div>
+          <div class="seq-toolbar">
+            <button type="button" class="btn toggle on" id="btnAmbientSmooth" aria-pressed="true">Smooth Glide</button>
+            <button type="button" class="btn toggle" id="btnAmbientScale" aria-pressed="false">Scale Glide</button>
+            <button type="button" class="btn toggle" id="btnAmbientHold" aria-pressed="false">Hold Tone</button>
+            <button type="button" class="btn toggle" id="btnAmbientPulse" aria-pressed="false">Trance Pulse</button>
+          </div>
+          <div class="seq-toolbar">
+            <button type="button" class="btn play" id="btnAmbientRecord">Record Wave</button>
+            <button type="button" class="btn" id="btnAmbientStopRec">Stop Recording</button>
+            <button type="button" class="btn" id="btnAmbientClear">Clear Wave</button>
+          </div>
+          <div class="seq-toolbar">
+            <button type="button" class="btn toggle" id="btnAmbientBars2" aria-pressed="false">2 Bars</button>
+            <button type="button" class="btn toggle on" id="btnAmbientBars4" aria-pressed="true">4 Bars</button>
+            <button type="button" class="btn toggle" id="btnAmbientBars8" aria-pressed="false">8 Bars</button>
+          </div>
+          <p class="hint" id="ambientStatus">Touch the square and drag. Hold Tone keeps the wave humming after you lift your finger. Trance Pulse is off for pure ambient waves.</p>
+        </div>
+      </div>
+    </section>
+
     <section class="live-panel" aria-label="Play live drum pads and keyboard">
       <div class="panel-head">
         <h2>Play Live: Drum Pads &amp; Keyboard</h2>
@@ -234,7 +280,7 @@
       </div>
       <div class="utility-card">
         <h2>Save / Load Custom Mix</h2>
-        <p class="hint">Store faders, mutes, solos, BPM, stacked instrument tracks, voices, and Hold Connected Notes by name on this device.</p>
+        <p class="hint">Store faders, mutes, solos, BPM, stacked instrument tracks, voices, Hold Connected Notes, and the Ambient Wave Pad by name on this device.</p>
         <div class="save-row">
           <label class="sr-only" for="mixName">Mix name</label>
           <input type="text" id="mixName" maxlength="40" placeholder="Name this mix" />
@@ -250,7 +296,7 @@
       </div>
       <div class="utility-card">
         <h2>Export Mix to WAV</h2>
-        <p class="hint">Renders your current faders, mutes, solos, BPM, stacked instrument tracks, and tied sustained notes into a clean, normalized WAV file.</p>
+        <p class="hint">Renders your current faders, mutes, solos, BPM, stacked instrument tracks, tied sustained notes, and any recorded Ambient Wave loop into a clean, normalized WAV file.</p>
         <div class="export-row">
           <button type="button" class="btn duration on" data-duration="41" id="dur41">41s Reels / Shorts</button>
           <button type="button" class="btn duration" data-duration="70" id="dur70">70s Extended Cut</button>
@@ -268,6 +314,7 @@
   <input type="file" id="hiddenFile" accept="audio/wav,audio/mpeg,audio/mp3,audio/*" hidden />
 
   <script src="js/patterns.js"></script>
+  <script src="js/ambient.js"></script>
   <script src="js/voicebeat.js"></script>
   <script src="js/engine.js"></script>
   <script src="js/app.js"></script>

@@ -15,6 +15,12 @@
     instrumentTrackTitle,
     tieRoleAt,
   } = window.StudioPatterns;
+  const {
+    AMBIENT_VOICES,
+    AMBIENT_RANGES,
+    rootChoices,
+    noteName,
+  } = window.StudioAmbient;
   const SAVE_KEY = "michaels-studio-mixer-saves";
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const KEY_SHORTCUTS = {
@@ -97,6 +103,24 @@
     btnScaleHighlight: document.getElementById("btnScaleHighlight"),
     btnScaleOnly: document.getElementById("btnScaleOnly"),
     keyboard: document.getElementById("keyboard"),
+    ambientPad: document.getElementById("ambientPad"),
+    ambientCanvas: document.getElementById("ambientCanvas"),
+    ambientReadout: document.getElementById("ambientReadout"),
+    ambientVoiceRow: document.getElementById("ambientVoiceRow"),
+    ambientRoot: document.getElementById("ambientRoot"),
+    ambientRange: document.getElementById("ambientRange"),
+    btnAmbientSmooth: document.getElementById("btnAmbientSmooth"),
+    btnAmbientScale: document.getElementById("btnAmbientScale"),
+    btnAmbientHold: document.getElementById("btnAmbientHold"),
+    btnAmbientPulse: document.getElementById("btnAmbientPulse"),
+    btnAmbientRecord: document.getElementById("btnAmbientRecord"),
+    btnAmbientStopRec: document.getElementById("btnAmbientStopRec"),
+    btnAmbientClear: document.getElementById("btnAmbientClear"),
+    btnAmbientBars2: document.getElementById("btnAmbientBars2"),
+    btnAmbientBars4: document.getElementById("btnAmbientBars4"),
+    btnAmbientBars8: document.getElementById("btnAmbientBars8"),
+    ambientProgress: document.getElementById("ambientProgress"),
+    ambientStatus: document.getElementById("ambientStatus"),
   };
 
   let pendingTrackId = null;
@@ -115,6 +139,8 @@
   let lastAnalysis = null;
   let recording = false;
   let recState = null;
+  let ambientTrail = [];
+  let ambientPadBound = false;
 
   function volLabel(gain) {
     return Math.round(gain * 100) + "% · " + StudioAudio.dbFromGain(gain);
@@ -175,6 +201,7 @@
         renderPresets();
         renderChannels();
         renderSequencer();
+        renderAmbientPad();
         if (wasPlaying) engine.play();
       });
       els.presetRow.appendChild(btn);
@@ -192,6 +219,7 @@
       renderPresets();
       renderChannels();
       renderSequencer();
+      renderAmbientPad();
       els.seqStatus.textContent = "Blank Mix: built-in stems are muted and every sequencer grid is clear. Tap a preset anytime to bring the styles back.";
       if (wasPlaying) engine.play();
     });
@@ -202,7 +230,7 @@
     const bpm = engine.effectiveBpm(track);
     const seq = !!track.sequencer;
     return `
-      <article class="channel${track.custom ? " custom" : ""}${seq ? " sequencer" : ""}" data-track="${track.id}">
+      <article class="channel${track.custom ? " custom" : ""}${seq ? " sequencer" : ""}${track.id === "ambientWave" ? " ambient" : ""}" data-track="${track.id}">
         <div class="channel-accent" style="background:${track.color}"></div>
         <div class="channel-head">
           <h3>${track.name}</h3>
@@ -250,7 +278,7 @@
           <button type="button" class="btn mute${track.mute ? " on" : ""}" data-mute="${track.id}" aria-pressed="${track.mute}">M</button>
           <button type="button" class="btn solo${track.solo ? " on" : ""}" data-solo="${track.id}" aria-pressed="${track.solo}">S</button>
         </div>
-        ${seq ? `<p class="file-name">Playing your sequenced pattern</p>` : `
+        ${track.id === "ambientWave" ? `<p class="file-name">Playing the Ambient Wave Pad</p>` : seq ? `<p class="file-name">Playing your sequenced pattern</p>` : `
         <div class="file-row">
           <button type="button" class="btn" data-import="${track.id}">Load WAV/MP3</button>
           ${track.custom ? "" : `<button type="button" class="btn" data-synth="${track.id}">Use Synth</button>`}
@@ -1037,6 +1065,8 @@
       if (fill) fill.style.width = Math.round((engine.levels[track.id] || 0) * 100) + "%";
     });
     updatePlayhead();
+    drawAmbientPad();
+    updateAmbientChrome();
   }
 
   engine.onTick = updateTransportUi;
@@ -1135,6 +1165,7 @@
     renderSequencer();
     renderKeysVoices();
     renderWheels();
+    renderAmbientPad();
     els.mixStatus.textContent = "Loaded “" + saves[idx].name + "”.";
   });
 
@@ -1318,6 +1349,261 @@
     renderWheels();
   });
 
+  function ambientPadPoint(ev) {
+    const rect = els.ambientPad.getBoundingClientRect();
+    const x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
+    const y = Math.max(0, Math.min(1, 1 - (ev.clientY - rect.top) / Math.max(1, rect.height)));
+    return { x, y };
+  }
+
+  function resizeAmbientCanvas() {
+    const canvas = els.ambientCanvas;
+    const rect = els.ambientPad.getBoundingClientRect();
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const w = Math.max(1, Math.round(rect.width * dpr));
+    const h = Math.max(1, Math.round(rect.height * dpr));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+    }
+  }
+
+  function drawAmbientPad() {
+    if (!els.ambientCanvas) return;
+    resizeAmbientCanvas();
+    const canvas = els.ambientCanvas;
+    const ctx = canvas.getContext("2d");
+    const w = canvas.width;
+    const h = canvas.height;
+    ctx.clearRect(0, 0, w, h);
+    const bg = ctx.createLinearGradient(0, h, w, 0);
+    bg.addColorStop(0, "#10141a");
+    bg.addColorStop(0.55, "#16120c");
+    bg.addColorStop(1, "#1c1810");
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    ctx.strokeStyle = "rgba(212, 175, 55, 0.16)";
+    ctx.lineWidth = Math.max(1, w / 420);
+    for (let i = 1; i < 8; i++) {
+      const x = (i / 8) * w;
+      const y = (i / 8) * h;
+      ctx.beginPath();
+      ctx.moveTo(x, 0);
+      ctx.lineTo(x, h);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(w, y);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(240, 195, 106, 0.28)";
+    ctx.beginPath();
+    ctx.moveTo(w * 0.5, 0);
+    ctx.lineTo(w * 0.5, h);
+    ctx.moveTo(0, h * 0.5);
+    ctx.lineTo(w, h * 0.5);
+    ctx.stroke();
+
+    const curve = engine.ambient.curve || [];
+    if (curve.length > 1) {
+      ctx.strokeStyle = "rgba(240, 195, 106, 0.38)";
+      ctx.lineWidth = Math.max(2, w / 180);
+      ctx.beginPath();
+      curve.forEach((pt, i) => {
+        const px = pt.x * w;
+        const py = (1 - pt.y) * h;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      });
+      ctx.stroke();
+    }
+
+    const now = performance.now();
+    ambientTrail = ambientTrail.filter((pt) => now - pt.t < 1400);
+    if (ambientTrail.length > 1) {
+      for (let i = 1; i < ambientTrail.length; i++) {
+        const a = ambientTrail[i - 1];
+        const b = ambientTrail[i];
+        const age = (now - b.t) / 1400;
+        ctx.strokeStyle = "rgba(255, 214, 120," + Math.max(0.05, 0.85 - age) + ")";
+        ctx.lineWidth = Math.max(2, (1 - age) * (w / 90));
+        ctx.beginPath();
+        ctx.moveTo(a.x * w, (1 - a.y) * h);
+        ctx.lineTo(b.x * w, (1 - b.y) * h);
+        ctx.stroke();
+      }
+    }
+
+    const px = engine.ambient.x * w;
+    const py = (1 - engine.ambient.y) * h;
+    const glow = ctx.createRadialGradient(px, py, 2, px, py, w * 0.09);
+    glow.addColorStop(0, "rgba(255, 236, 180, 0.95)");
+    glow.addColorStop(0.35, "rgba(224, 162, 58, 0.55)");
+    glow.addColorStop(1, "rgba(224, 162, 58, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(px, py, w * 0.09, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff4d2";
+    ctx.beginPath();
+    ctx.arc(px, py, Math.max(8, w * 0.022), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#d4af37";
+    ctx.lineWidth = Math.max(2, w / 220);
+    ctx.stroke();
+
+    const lastTrail = ambientTrail[ambientTrail.length - 1];
+    if (!lastTrail || Math.abs(lastTrail.x - engine.ambient.x) > 0.002 || Math.abs(lastTrail.y - engine.ambient.y) > 0.002) {
+      ambientTrail.push({ x: engine.ambient.x, y: engine.ambient.y, t: now });
+      if (ambientTrail.length > 90) ambientTrail.shift();
+    }
+
+    const tone = engine.ambientToneFromXY(engine.ambient.x, engine.ambient.y);
+    els.ambientReadout.textContent = tone.note + " · " + tone.freq.toFixed(1) + " Hz · Shimmer " + tone.filter.shimmer + "%";
+  }
+
+  function updateAmbientChrome() {
+    if (!els.btnAmbientRecord) return;
+    const rec = engine.ambientRecording;
+    els.btnAmbientRecord.classList.toggle("on", rec);
+    els.btnAmbientRecord.textContent = rec ? "Recording Wave…" : "Record Wave";
+    els.ambientProgress.style.width = Math.round((rec ? engine.ambientRecordProgress() : (engine.ambientLooping && engine.playing ? ((engine.elapsed() % engine.ambientLoopDuration()) / engine.ambientLoopDuration()) : 0)) * 100) + "%";
+    if (rec) els.ambientStatus.textContent = "Recording your wave. Drag up, down, left, and right until the loop finishes.";
+    else if (engine.ambient.curve.length) els.ambientStatus.textContent = "Recorded wave is looping with the mix. Drag the pad to play live, or tap Clear Wave to erase it.";
+    else if (engine.ambient.holdTone) els.ambientStatus.textContent = "Hold Tone is on. The pad stays humming after you lift your finger.";
+    else els.ambientStatus.textContent = "Touch the square and drag. Hold Tone keeps the wave humming after you lift your finger. Trance Pulse is off for pure ambient waves.";
+  }
+
+  function renderAmbientPad() {
+    if (!els.ambientVoiceRow) return;
+    els.ambientVoiceRow.innerHTML = "";
+    AMBIENT_VOICES.forEach((voice) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "btn toggle" + (engine.ambient.voice === voice.id ? " on" : "");
+      btn.textContent = voice.name;
+      btn.setAttribute("data-ambient-voice", voice.id);
+      btn.addEventListener("click", () => {
+        engine.setAmbientVoice(voice.id);
+        renderAmbientPad();
+      });
+      els.ambientVoiceRow.appendChild(btn);
+    });
+    if (!els.ambientRoot.options.length) {
+      rootChoices().forEach((note) => {
+        const opt = document.createElement("option");
+        opt.value = String(note.midi);
+        opt.textContent = note.name;
+        els.ambientRoot.appendChild(opt);
+      });
+    }
+    if (!els.ambientRange.options.length) {
+      AMBIENT_RANGES.forEach((range) => {
+        const opt = document.createElement("option");
+        opt.value = range.id;
+        opt.textContent = range.name;
+        els.ambientRange.appendChild(opt);
+      });
+    }
+    els.ambientRoot.value = String(engine.ambient.rootMidi);
+    els.ambientRange.value = engine.ambient.range;
+    els.btnAmbientSmooth.classList.toggle("on", engine.ambient.glide !== "scale");
+    els.btnAmbientScale.classList.toggle("on", engine.ambient.glide === "scale");
+    els.btnAmbientSmooth.setAttribute("aria-pressed", String(engine.ambient.glide !== "scale"));
+    els.btnAmbientScale.setAttribute("aria-pressed", String(engine.ambient.glide === "scale"));
+    els.btnAmbientHold.classList.toggle("on", !!engine.ambient.holdTone);
+    els.btnAmbientHold.setAttribute("aria-pressed", String(!!engine.ambient.holdTone));
+    els.btnAmbientPulse.classList.toggle("on", !!engine.ambient.trancePulse);
+    els.btnAmbientPulse.setAttribute("aria-pressed", String(!!engine.ambient.trancePulse));
+    [2, 4, 8].forEach((bars) => {
+      const btn = els["btnAmbientBars" + bars];
+      btn.classList.toggle("on", engine.ambient.loopBars === bars);
+      btn.setAttribute("aria-pressed", String(engine.ambient.loopBars === bars));
+    });
+    drawAmbientPad();
+    updateAmbientChrome();
+  }
+
+  function bindAmbientPad() {
+    if (ambientPadBound || !els.ambientPad) return;
+    ambientPadBound = true;
+    const pad = els.ambientPad;
+    const blockTouch = (ev) => {
+      ev.preventDefault();
+    };
+    pad.addEventListener("touchstart", blockTouch, { passive: false });
+    pad.addEventListener("touchmove", blockTouch, { passive: false });
+    pad.addEventListener("pointerdown", async (ev) => {
+      ev.preventDefault();
+      pad.setPointerCapture(ev.pointerId);
+      const pt = ambientPadPoint(ev);
+      await engine.beginAmbientDrag(pt.x, pt.y);
+      drawAmbientPad();
+    });
+    pad.addEventListener("pointermove", (ev) => {
+      if (!pad.hasPointerCapture(ev.pointerId) && !(engine.ambient.holdTone && engine.ambientDragging)) return;
+      if (!pad.hasPointerCapture(ev.pointerId)) return;
+      const pt = ambientPadPoint(ev);
+      engine.moveAmbientDrag(pt.x, pt.y);
+      drawAmbientPad();
+    });
+    const end = (ev) => {
+      if (pad.hasPointerCapture && ev.pointerId != null && pad.hasPointerCapture(ev.pointerId)) {
+        try { pad.releasePointerCapture(ev.pointerId); } catch (e) {}
+      }
+      engine.endAmbientDrag();
+      drawAmbientPad();
+    };
+    pad.addEventListener("pointerup", end);
+    pad.addEventListener("pointercancel", end);
+  }
+
+  els.ambientRoot.addEventListener("change", () => {
+    engine.setAmbientRoot(Number(els.ambientRoot.value));
+    drawAmbientPad();
+  });
+  els.ambientRange.addEventListener("change", () => {
+    engine.setAmbientRange(els.ambientRange.value);
+    drawAmbientPad();
+  });
+  els.btnAmbientSmooth.addEventListener("click", () => {
+    engine.setAmbientGlide("smooth");
+    renderAmbientPad();
+  });
+  els.btnAmbientScale.addEventListener("click", () => {
+    engine.setAmbientGlide("scale");
+    renderAmbientPad();
+  });
+  els.btnAmbientHold.addEventListener("click", () => {
+    engine.setAmbientHold(!engine.ambient.holdTone);
+    renderAmbientPad();
+  });
+  els.btnAmbientPulse.addEventListener("click", () => {
+    engine.setAmbientPulse(!engine.ambient.trancePulse);
+    renderAmbientPad();
+  });
+  els.btnAmbientRecord.addEventListener("click", async () => {
+    await engine.startAmbientRecord();
+    renderAmbientPad();
+  });
+  els.btnAmbientStopRec.addEventListener("click", () => {
+    engine.finishAmbientRecord(false);
+    renderAmbientPad();
+  });
+  els.btnAmbientClear.addEventListener("click", () => {
+    engine.clearAmbientWave();
+    ambientTrail = [];
+    renderAmbientPad();
+  });
+  [2, 4, 8].forEach((bars) => {
+    els["btnAmbientBars" + bars].addEventListener("click", () => {
+      engine.setAmbientLoopBars(bars);
+      renderAmbientPad();
+    });
+  });
+  window.addEventListener("resize", () => drawAmbientPad());
+
   fillSelects();
   renderAssignButtons();
   renderPresets();
@@ -1325,6 +1611,8 @@
   renderSequencer();
   renderKeysVoices();
   renderWheels();
+  renderAmbientPad();
+  bindAmbientPad();
   syncMasterControls();
   refreshSavedSelect();
   updateTransportUi();
@@ -1345,6 +1633,7 @@
       renderPresets();
       renderChannels();
       renderSequencer();
+      renderAmbientPad();
     },
     setTrackVolume,
     setTrackBpm,
@@ -1412,5 +1701,7 @@
     setLastTake: (take) => {
       lastTake = take;
     },
+    renderAmbientPad,
+    ambientTone: () => engine.ambientToneFromXY(engine.ambient.x, engine.ambient.y),
   };
 })();

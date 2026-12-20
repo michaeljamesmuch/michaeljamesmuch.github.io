@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Ambient Wave unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/patterns.js"></script>
+  <script src="../js/ambient.js"></script>
+  <script src="../js/engine.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    const A = StudioAmbient;
+    const defaults = A.defaultAmbientState();
+    assert("default voice is Warm Organ", defaults.voice === "organ", defaults.voice);
+    assert("default root is C3", defaults.rootMidi === 48, String(defaults.rootMidi));
+    assert("trance pulse starts off", defaults.trancePulse === false, String(defaults.trancePulse));
+    assert("Goa Trance is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("goa") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Space Choir is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("choir") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+
+    const mid = A.yToMidi(0.5, 48, "octave");
+    assert("center of ±1 octave is the root", Math.abs(mid - 48) < 0.001, String(mid));
+    assert("top of ±1 octave is one octave up", Math.abs(A.yToMidi(1, 48, "octave") - 60) < 0.001, String(A.yToMidi(1, 48, "octave")));
+    assert("bottom of 1 Octave Up stays on the root", Math.abs(A.yToMidi(0, 48, "up") - 48) < 0.001, String(A.yToMidi(0, 48, "up")));
+    assert("±5 semitones spans a fifth either way", Math.abs(A.yToMidi(1, 48, "fifth") - 53) < 0.001 && Math.abs(A.yToMidi(0, 48, "fifth") - 43) < 0.001, "");
+
+    const dark = A.xToFilter(0, 0.5, "analog");
+    const bright = A.xToFilter(1, 0.5, "analog");
+    assert("dragging right opens the filter", bright.cutoff > dark.cutoff * 4, dark.cutoff + " -> " + bright.cutoff);
+    assert("dragging right raises shimmer", bright.shimmer === 100 && dark.shimmer === 0, dark.shimmer + "," + bright.shimmer);
+    const goa = A.xToFilter(1, 0.5, "goa");
+    assert("Goa Trance resonance sings harder than Analog Synth", goa.q > bright.q, goa.q + " vs " + bright.q);
+
+    const curve = [
+      { t: 0, x: 0.1, y: 0.2 },
+      { t: 2, x: 0.9, y: 0.8 },
+    ];
+    const midPt = A.sampleCurve(curve, 1, 4);
+    assert("curve sampling interpolates the recorded wave", Math.abs(midPt.x - 0.5) < 0.001 && Math.abs(midPt.y - 0.5) < 0.001, JSON.stringify(midPt));
+    assert("4 bars at 120 BPM is 8 seconds", A.loopDurationSec(4, 120) === 8, String(A.loopDurationSec(4, 120)));
+
+    const restored = A.restoreAmbientState(null);
+    assert("missing ambient state restores defaults", restored.voice === "organ" && restored.curve.length === 0, JSON.stringify(restored));
+    const older = A.restoreAmbientState({ voice: "choir", trancePulse: true, curve: [{ t: 0, x: 0.2, y: 0.3 }] });
+    assert("saved choir + pulse restore", older.voice === "choir" && older.trancePulse === true && older.curve.length === 1, JSON.stringify(older));
+
+    const engine = new MixerEngine();
+    assert("mixer has an Ambient Wave channel", !!engine.tracks.find((t) => t.id === "ambientWave"), engine.tracks.map((t) => t.id).join(","));
+    engine.ambient.curve = [{ t: 0, x: 0.2, y: 0.2 }, { t: 8, x: 0.8, y: 0.9 }];
+    engine.ambient.voice = "goa";
+    engine.ambient.trancePulse = true;
+    const snap = engine.snapshot();
+    assert("snapshot stores Ambient Wave curve and pulse", snap.ambientWave.voice === "goa" && snap.ambientWave.trancePulse && snap.ambientWave.curve.length === 2, JSON.stringify(snap.ambientWave));
+
+    engine.blankMix();
+    assert("Blank Mix clears the recorded wave", engine.ambient.curve.length === 0, JSON.stringify(engine.ambient.curve));
+
+    engine.restoreSnapshot({
+      presetId: "boomBap",
+      masterBpm: 120,
+      tracks: [{ id: "drums", volume: 0.9, mute: false, solo: false, bpm: 120, locked: true }],
+      sequencer: { steps: 16, scale: "cMinor", voice: "rhodes", beat: {}, melody: [] },
+    });
+    assert("older mixes without Ambient Wave still load", engine.ambient.voice === "organ" && engine.ambient.curve.length === 0, JSON.stringify(engine.ambient));
+    assert("older mixes still keep an Ambient Wave channel", !!engine.tracks.find((t) => t.id === "ambientWave"), "");
+
+    engine.restoreSnapshot(snap);
+    assert("loading a saved mix restores Goa Trance and the recorded curve", engine.ambient.voice === "goa" && engine.ambient.curve.length === 2 && engine.ambient.trancePulse, JSON.stringify(engine.ambient));
+
+    const failed = results.filter((r) => !r.ok);
+    document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+    document.title = failed.length ? "FAIL" : "PASS";
+  </script>
+</body>
+</html>
