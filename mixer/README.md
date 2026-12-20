@@ -18,6 +18,7 @@ An arthritis-friendly, recording-engineer-style multi-track console for shaping 
 - Live Mixdown: record a 41s, 70s, or Free Run fader performance, replay it with Play Automated Mix, save it with the custom mix, and export the exact slider ride to WAV
 - Import WAV/MP3 files onto any track or as an added custom track
 - Large volume faders, per-track BPM, mute/solo, and live VU meters
+- Desktop / PC layout fills a widescreen monitor, with every Mixing Desk channel in one horizontal console row and tall vertical faders
 - Master BPM Sync Lock at 120 BPM, with per-track unlock
 - Named mix save/load in `localStorage`, including all 8 Beat Grid rows, stacked instrument tracks, voices, sustain, drive, all four Ambient Wave slots, and Live Mixdown fader automation. Older single-wave mixes still load cleanly.
 - Play / Pause / Stop / Loop, beat counter, and a 0.5s photo-cut flash
