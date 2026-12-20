@@ -863,10 +863,21 @@ input[type="range"]::-moz-range-thumb {
   flex-wrap: wrap;
   gap: 8px;
   max-width: 100%;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
+  overflow-x: visible;
   padding-bottom: 4px;
 }
+
+.ambient-voice-group {
+  flex: 1 1 100%;
+  margin: 8px 0 0;
+  color: var(--amber-2);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 800;
+}
+
+.ambient-voice-group:first-child { margin-top: 0; }
 
 .ambient-voice-row .btn {
   flex: 0 1 auto;
@@ -1357,7 +1368,16 @@ input[type="range"]::-moz-range-thumb {
   .inst-track .select-label { min-width: 0; width: 100%; }
   .btn.pad { min-height: 74px; font-size: 15px; }
   .ambient-pad { max-width: 100%; }
-  .ambient-voice-row .btn { flex: 1 1 42%; min-width: 0; max-width: 100%; }
+  .ambient-voice-row { gap: 8px; }
+  .ambient-voice-row .btn {
+    flex: 1 1 calc(50% - 8px);
+    min-width: 0;
+    max-width: 100%;
+    padding: 0 10px;
+    font-size: 14px;
+    white-space: normal;
+    line-height: 1.15;
+  }
   .wave-slot-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .wave-slot-row .btn { min-height: 72px; font-size: 16px; }
   .mixdown-bar { top: 0; padding: 12px; }

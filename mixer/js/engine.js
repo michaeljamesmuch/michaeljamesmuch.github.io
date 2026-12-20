@@ -141,6 +141,36 @@
     return buf;
   }
 
+  const glottalWaveCache = typeof WeakMap === "function" ? new WeakMap() : null;
+
+  function getGlottalWave(ctx) {
+    if (glottalWaveCache && glottalWaveCache.has(ctx)) return glottalWaveCache.get(ctx);
+    const harmonics = Ambient.glottalPulseHarmonics(48);
+    const wave = ctx.createPeriodicWave(harmonics.real, harmonics.imag);
+    if (glottalWaveCache) glottalWaveCache.set(ctx, wave);
+    return wave;
+  }
+
+  function makeVoiceSoftClipCurve() {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / (n - 1) - 1;
+      curve[i] = Math.tanh(x * 1.08) * 0.94;
+    }
+    return curve;
+  }
+
+  function makeElectroDriveCurve() {
+    const n = 2048;
+    const curve = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / (n - 1) - 1;
+      curve[i] = Math.tanh(x * 1.9);
+    }
+    return curve;
+  }
+
   function envGain(ctx, dest, time, peak, attack, hold, release) {
     const g = ctx.createGain();
     const a = Math.max(0.004, attack);
@@ -905,24 +935,38 @@
     if (voice === "goa") {
       return { waves: [["sawtooth", -5, 0.3], ["sawtooth", 6, 0.28], ["square", 0, 0.07]], sub: 0.16, attack: 0.03, formant: false, acid: true };
     }
+    if (voice === "house-trance") {
+      return { edm: true, kind: "house-trance", attack: 0.04, sidechain: true, stadium: false, drive: 0, wobble: false, filterType: "lowpass" };
+    }
+    if (voice === "progressive-edm") {
+      return { edm: true, kind: "progressive-edm", attack: 0.12, sidechain: false, stadium: true, drive: 0, wobble: false, filterType: "lowpass" };
+    }
+    if (voice === "deep-house") {
+      return { edm: true, kind: "deep-house", attack: 0.1, sidechain: false, stadium: false, drive: 0, wobble: false, filterType: "lowpass" };
+    }
+    if (voice === "electro-edm") {
+      return { edm: true, kind: "electro-edm", attack: 0.03, sidechain: false, stadium: false, drive: 0.42, wobble: false, filterType: "bandpass" };
+    }
+    if (voice === "future-bass") {
+      return { edm: true, kind: "future-bass", attack: 0.16, sidechain: false, stadium: true, drive: 0, wobble: true, filterType: "lowpass" };
+    }
     if (voice === "trio") {
       return {
         vocal: true,
         kind: "trio",
-        attack: 0.16,
-        formantMakeup: 2.35,
-        outGain: 1.15,
-        body: 0.24,
-        air: 0.26,
-        breath: 0,
+        attack: 0.22,
+        formantMakeup: 2.05,
+        outGain: 1.12,
+        body: 0.2,
+        breath: 0.034,
         cathedral: false,
         delayTime: 0.29,
-        delayFb: 0.22,
-        delayWet: 0.18,
+        delayFb: 0.2,
+        delayWet: 0.16,
         singers: [
-          { harm: 1, detune: -5, amp: 0.16, vibratoHz: 4.55, vibratoCents: 11, body: true },
-          { harm: "third", detune: 4, amp: 0.15, vibratoHz: 5.12, vibratoCents: 13, body: true },
-          { harm: 1.5, detune: -2, amp: 0.145, vibratoHz: 5.68, vibratoCents: 10, body: true },
+          { harm: 1, detune: -5, amp: 0.118, vibratoHz: 5.04, vibratoCents: 14, driftHz: 0.21, driftCents: 8 },
+          { harm: "third", detune: 4, amp: 0.112, vibratoHz: 5.31, vibratoCents: 13, driftHz: 0.29, driftCents: 9 },
+          { harm: 1.5, detune: -2, amp: 0.108, vibratoHz: 5.58, vibratoCents: 12, driftHz: 0.38, driftCents: 7 },
         ],
       };
     }
@@ -930,24 +974,23 @@
       return {
         vocal: true,
         kind: "smallChoir",
-        attack: 0.2,
-        formantMakeup: 2.45,
-        outGain: 1.2,
-        body: 0.26,
-        air: 0.24,
-        breath: 0.028,
+        attack: 0.26,
+        formantMakeup: 2.12,
+        outGain: 1.16,
+        body: 0.22,
+        breath: 0.03,
         cathedral: false,
         delayTime: 0.34,
-        delayFb: 0.24,
-        delayWet: 0.2,
+        delayFb: 0.22,
+        delayWet: 0.18,
         singers: [
-          { harm: 1, detune: -9, amp: 0.11, vibratoHz: 4.72, vibratoCents: 8, body: true },
-          { harm: 1, detune: 7, amp: 0.104, vibratoHz: 5.05, vibratoCents: 7, body: false },
-          { harm: 1, detune: 14, amp: 0.088, vibratoHz: 5.38, vibratoCents: 8, body: false },
-          { harm: 1.5, detune: -6, amp: 0.082, vibratoHz: 4.88, vibratoCents: 7, body: true },
-          { harm: 1.5, detune: 8, amp: 0.076, vibratoHz: 5.22, vibratoCents: 8, body: false },
-          { harm: 2, detune: -4, amp: 0.06, vibratoHz: 5.46, vibratoCents: 9, body: false },
-          { harm: 2, detune: 10, amp: 0.054, vibratoHz: 4.96, vibratoCents: 8, body: false },
+          { harm: 1, detune: -9, amp: 0.078, vibratoHz: 4.96, vibratoCents: 11, driftHz: 0.19, driftCents: 8 },
+          { harm: 1, detune: 7, amp: 0.074, vibratoHz: 5.18, vibratoCents: 10, driftHz: 0.27, driftCents: 7 },
+          { harm: 1, detune: 14, amp: 0.066, vibratoHz: 5.41, vibratoCents: 11, driftHz: 0.34, driftCents: 9 },
+          { harm: 1.5, detune: -6, amp: 0.062, vibratoHz: 5.12, vibratoCents: 10, driftHz: 0.23, driftCents: 8 },
+          { harm: 1.5, detune: 8, amp: 0.058, vibratoHz: 5.36, vibratoCents: 11, driftHz: 0.41, driftCents: 7 },
+          { harm: 2, detune: -4, amp: 0.048, vibratoHz: 5.49, vibratoCents: 12, driftHz: 0.31, driftCents: 10 },
+          { harm: 2, detune: 10, amp: 0.044, vibratoHz: 5.63, vibratoCents: 12, driftHz: 0.44, driftCents: 9 },
         ],
       };
     }
@@ -955,26 +998,25 @@
       return {
         vocal: true,
         kind: "largeChoir",
-        attack: 0.28,
-        formantMakeup: 2.7,
-        outGain: 1.35,
-        body: 0.28,
-        air: 0.3,
-        breath: 0.018,
+        attack: 0.34,
+        formantMakeup: 2.18,
+        outGain: 1.2,
+        body: 0.26,
+        breath: 0.026,
         cathedral: true,
         delayTime: 0.46,
-        delayFb: 0.32,
-        delayWet: 0.26,
+        delayFb: 0.28,
+        delayWet: 0.22,
         singers: [
-          { harm: 0.5, detune: -7, amp: 0.13, vibratoHz: 4.18, vibratoCents: 7, body: true },
-          { harm: 0.5, detune: 6, amp: 0.112, vibratoHz: 4.42, vibratoCents: 6, body: false },
-          { harm: 1, detune: -8, amp: 0.1, vibratoHz: 4.66, vibratoCents: 8, body: true },
-          { harm: 1, detune: 5, amp: 0.094, vibratoHz: 5.02, vibratoCents: 8, body: false },
-          { harm: "third", detune: 3, amp: 0.086, vibratoHz: 5.24, vibratoCents: 9, body: true },
-          { harm: 1.5, detune: -4, amp: 0.082, vibratoHz: 4.84, vibratoCents: 8, body: false },
-          { harm: 2, detune: -6, amp: 0.066, vibratoHz: 5.36, vibratoCents: 11, body: true },
-          { harm: 2, detune: 9, amp: 0.058, vibratoHz: 5.58, vibratoCents: 12, body: false },
-          { harm: 3, detune: 4, amp: 0.032, vibratoHz: 5.72, vibratoCents: 10, body: false },
+          { harm: 0.5, detune: -7, amp: 0.086, vibratoHz: 4.92, vibratoCents: 10, driftHz: 0.18, driftCents: 7 },
+          { harm: 0.5, detune: 6, amp: 0.078, vibratoHz: 5.01, vibratoCents: 9, driftHz: 0.24, driftCents: 8 },
+          { harm: 1, detune: -8, amp: 0.072, vibratoHz: 5.14, vibratoCents: 11, driftHz: 0.28, driftCents: 8 },
+          { harm: 1, detune: 5, amp: 0.068, vibratoHz: 5.27, vibratoCents: 11, driftHz: 0.33, driftCents: 9 },
+          { harm: "third", detune: 3, amp: 0.064, vibratoHz: 5.39, vibratoCents: 12, driftHz: 0.36, driftCents: 9 },
+          { harm: 1.5, detune: -4, amp: 0.06, vibratoHz: 5.22, vibratoCents: 11, driftHz: 0.26, driftCents: 8 },
+          { harm: 2, detune: -6, amp: 0.05, vibratoHz: 5.48, vibratoCents: 13, driftHz: 0.39, driftCents: 11 },
+          { harm: 2, detune: 9, amp: 0.046, vibratoHz: 5.61, vibratoCents: 13, driftHz: 0.43, driftCents: 10 },
+          { harm: 3, detune: 4, amp: 0.028, vibratoHz: 5.68, vibratoCents: 12, driftHz: 0.45, driftCents: 12 },
         ],
       };
     }
@@ -1005,113 +1047,113 @@
     merger.connect(mix);
     const oscs = [];
     const extras = [];
+    const vocalSingers = [];
     const startAt = ctx.currentTime || 0;
     const thirdRatio = Math.pow(2, Ambient.choirThirdSemitones(scale) / 12);
     const rootFreq = 130.8128;
+    const glottal = getGlottalWave(ctx);
+    const vowel = Ambient.vowelFormants(0.5);
+    const pink = makePinkNoise(ctx, 2.2);
+    const formantGains = [1.0, 0.72, 0.46, 0.28, 0.18];
     let oscIndex = 0;
 
-    function addVibrato(osc, rate, depthCents) {
-      const lfo = ctx.createOscillator();
-      lfo.type = "sine";
-      lfo.frequency.value = rate;
-      const depth = ctx.createGain();
-      depth.gain.value = depthCents;
-      lfo.connect(depth);
-      depth.connect(osc.detune);
-      lfo.start(startAt);
-      extras.push(lfo);
+    function addDriftAndVibrato(osc, singer) {
+      const vibrato = ctx.createOscillator();
+      vibrato.type = "sine";
+      vibrato.frequency.value = singer.vibratoHz;
+      const vibratoDepth = ctx.createGain();
+      vibratoDepth.gain.setValueAtTime(0.0001, startAt);
+      vibratoDepth.gain.linearRampToValueAtTime(singer.vibratoCents, startAt + Math.max(0.35, spec.attack * 1.6));
+      vibrato.connect(vibratoDepth);
+      vibratoDepth.connect(osc.detune);
+      vibrato.start(startAt);
+      extras.push(vibrato);
+
+      const drift = ctx.createOscillator();
+      drift.type = "sine";
+      drift.frequency.value = singer.driftHz;
+      const driftDepth = ctx.createGain();
+      driftDepth.gain.value = singer.driftCents;
+      drift.connect(driftDepth);
+      driftDepth.connect(osc.detune);
+      drift.start(startAt);
+      extras.push(drift);
     }
 
     spec.singers.forEach((singer) => {
       const harm = singer.harm === "third" ? thirdRatio : singer.harm;
       const role = singer.harm === "third" ? "third" : "tone";
+      const formantScale = Ambient.formantScaleForHarm(harm);
+      const source = ctx.createGain();
+      source.gain.value = 1;
       const osc = ctx.createOscillator();
-      osc.type = "sawtooth";
+      osc.setPeriodicWave(glottal);
       osc.frequency.value = rootFreq * harm;
       osc.detune.value = singer.detune || 0;
       const g = ctx.createGain();
       g.gain.value = singer.amp;
       osc.connect(g);
-      g.connect(oscIndex % 2 === 0 ? left : right);
+      g.connect(source);
       osc.start(startAt);
       oscs.push({ osc, g, harm, baseDetune: singer.detune || 0, role });
-      addVibrato(osc, singer.vibratoHz, singer.vibratoCents);
-      oscIndex += 1;
-      if (singer.body) {
-        const body = ctx.createOscillator();
-        body.type = "triangle";
-        body.frequency.value = rootFreq * harm;
-        body.detune.value = (singer.detune || 0) + 5;
-        const bg = ctx.createGain();
-        bg.gain.value = singer.amp * 0.4;
-        body.connect(bg);
-        bg.connect(oscIndex % 2 === 0 ? left : right);
-        body.start(startAt);
-        oscs.push({ osc: body, g: bg, harm, baseDetune: (singer.detune || 0) + 5, role });
-        addVibrato(body, singer.vibratoHz * 0.97, singer.vibratoCents * 0.82);
-        oscIndex += 1;
+      addDriftAndVibrato(osc, singer);
+
+      const breath = startLoopingNoise(ctx, pink, startAt);
+      const breathGain = ctx.createGain();
+      const breathTarget = spec.breath * (0.72 + (oscIndex % 3) * 0.12);
+      breathGain.gain.setValueAtTime(breathTarget * 1.55, startAt);
+      breathGain.gain.linearRampToValueAtTime(breathTarget, startAt + Math.max(0.18, spec.attack));
+      breath.connect(breathGain);
+      breathGain.connect(source);
+      extras.push(breath);
+
+      const formants = [];
+      const singerMix = ctx.createGain();
+      singerMix.gain.value = spec.formantMakeup;
+      for (let n = 0; n < 5; n++) {
+        const bp = ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.value = vowel["f" + (n + 1)] * formantScale;
+        bp.Q.value = vowel["q" + (n + 1)];
+        const fg = ctx.createGain();
+        fg.gain.value = formantGains[n];
+        source.connect(bp);
+        bp.connect(fg);
+        fg.connect(singerMix);
+        formants.push(bp);
       }
+      const singerPeak = ctx.createBiquadFilter();
+      singerPeak.type = "peaking";
+      singerPeak.frequency.value = vowel.singerHz * formantScale;
+      singerPeak.Q.value = 1.7;
+      singerPeak.gain.value = 4.2 + (formantScale > 1.05 ? 1.1 : 0);
+      singerMix.connect(singerPeak);
+      singerPeak.connect(oscIndex % 2 === 0 ? left : right);
+      vocalSingers.push({
+        formants: formants,
+        singerPeak: singerPeak,
+        formantScale: formantScale,
+        breathGain: breathGain,
+        harm: harm,
+      });
+      oscIndex += 1;
     });
 
-    if (spec.breath) {
-      const breath = startLoopingNoise(ctx, makeNoise(ctx), startAt);
-      const bp = ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.value = 2750;
-      bp.Q.value = 0.72;
-      const ng = ctx.createGain();
-      ng.gain.value = spec.breath;
-      breath.connect(bp);
-      bp.connect(ng);
-      ng.connect(mix);
-      extras.push(breath);
-    }
-
-    const vowel = Ambient.vowelFormants(0.5);
-    const formantA = ctx.createBiquadFilter();
-    formantA.type = "bandpass";
-    formantA.frequency.value = vowel.f1;
-    formantA.Q.value = vowel.q1;
-    const formantB = ctx.createBiquadFilter();
-    formantB.type = "bandpass";
-    formantB.frequency.value = vowel.f2;
-    formantB.Q.value = vowel.q2;
-    const formantC = ctx.createBiquadFilter();
-    formantC.type = "bandpass";
-    formantC.frequency.value = vowel.f3;
-    formantC.Q.value = vowel.q3;
-    const formantMix = ctx.createGain();
-    formantMix.gain.value = spec.formantMakeup;
-    const gA = ctx.createGain();
-    gA.gain.value = 0.86;
-    const gB = ctx.createGain();
-    gB.gain.value = 0.62;
-    const gC = ctx.createGain();
-    gC.gain.value = spec.air;
-    mix.connect(formantA);
-    mix.connect(formantB);
-    mix.connect(formantC);
-    formantA.connect(gA);
-    formantB.connect(gB);
-    formantC.connect(gC);
-    gA.connect(formantMix);
-    gB.connect(formantMix);
-    gC.connect(formantMix);
     const bodyFilter = ctx.createBiquadFilter();
     bodyFilter.type = "lowpass";
-    bodyFilter.frequency.value = 980;
-    bodyFilter.Q.value = 0.7;
+    bodyFilter.frequency.value = 920;
+    bodyFilter.Q.value = 0.68;
     const bodyGain = ctx.createGain();
     bodyGain.gain.value = spec.body;
     mix.connect(bodyFilter);
     bodyFilter.connect(bodyGain);
-    bodyGain.connect(formantMix);
 
     const filter = ctx.createBiquadFilter();
     filter.type = "lowpass";
     filter.frequency.value = 1400;
     filter.Q.value = 0.9;
-    formantMix.connect(filter);
+    mix.connect(filter);
+    bodyGain.connect(filter);
 
     const chorus = ctx.createDelay(0.05);
     chorus.delayTime.value = 0.02;
@@ -1173,9 +1215,13 @@
     tail.connect(pulse);
     delayWet.connect(pulse);
     pulse.connect(env);
+    const clip = ctx.createWaveShaper();
+    clip.curve = makeVoiceSoftClipCurve();
+    clip.oversample = "2x";
     const outGain = ctx.createGain();
     outGain.gain.value = spec.outGain || 1;
-    env.connect(outGain);
+    env.connect(clip);
+    clip.connect(outGain);
     outGain.connect(dest);
 
     return {
@@ -1184,9 +1230,7 @@
       extras,
       mix,
       filter,
-      formantA,
-      formantB,
-      formantC,
+      vocalSingers,
       chorus,
       chorusLfo,
       delay,
@@ -1385,10 +1429,243 @@
     };
   }
 
-  function createAmbientVoice(ctx, dest, voiceId, scale) {
+  function createEdmAmbientVoice(ctx, dest, voiceId, spec, scale, bpm) {
+    const mix = ctx.createGain();
+    mix.gain.value = 1;
+    const left = ctx.createGain();
+    const right = ctx.createGain();
+    left.gain.value = 1;
+    right.gain.value = 1;
+    const merger = ctx.createChannelMerger(2);
+    left.connect(merger, 0, 0);
+    right.connect(merger, 0, 1);
+    merger.connect(mix);
+    const oscs = [];
+    const extras = [];
+    const startAt = ctx.currentTime || 0;
+    const tempo = Math.max(40, Number(bpm) || 120);
+    const chord = Ambient.scaleChordRatios(scale);
+    const rootFreq = 130.8128;
+    let oscIndex = 0;
+
+    function addOsc(type, freq, detune, amp, harm, role, partial) {
+      const osc = ctx.createOscillator();
+      osc.type = type;
+      osc.frequency.value = freq;
+      osc.detune.value = detune;
+      const g = ctx.createGain();
+      g.gain.value = amp;
+      osc.connect(g);
+      g.connect(oscIndex % 2 === 0 ? left : right);
+      osc.start(startAt);
+      oscs.push({
+        osc,
+        g,
+        harm: harm == null ? 1 : harm,
+        baseDetune: detune,
+        role: role || "tone",
+        partial: partial == null ? 1 : partial,
+      });
+      oscIndex += 1;
+      return osc;
+    }
+
+    if (voiceId === "house-trance") {
+      [-16, -9, -3, 4, 11].forEach((detune, idx) => addOsc("sawtooth", rootFreq, detune, 0.092, 1));
+      addOsc("sawtooth", rootFreq * 2, -8, 0.07, 2);
+      addOsc("sawtooth", rootFreq * 2, 10, 0.064, 2);
+      addOsc("sine", rootFreq * 0.5, 0, 0.16, 0.5);
+    } else if (voiceId === "progressive-edm") {
+      [-14, -6, 5, 13].forEach((detune) => addOsc("sawtooth", rootFreq, detune, 0.078, 1));
+      [-9, 8].forEach((detune) => addOsc("sawtooth", rootFreq * chord.fifth, detune, 0.062, chord.fifth, "fifth"));
+      [-7, 9].forEach((detune) => addOsc("sawtooth", rootFreq * 2, detune, 0.058, 2));
+      addOsc("sawtooth", rootFreq * 4, 6, 0.028, 4);
+      addOsc("triangle", rootFreq * 3, -4, 0.022, 3);
+      addOsc("sine", rootFreq * 0.5, 0, 0.12, 0.5);
+    } else if (voiceId === "deep-house") {
+      const tones = [
+        { harm: 1, role: "tone", amp: 0.11 },
+        { harm: chord.third, role: "third", amp: 0.09 },
+        { harm: chord.fifth, role: "fifth", amp: 0.084 },
+        { harm: chord.seventh, role: "seventh", amp: 0.07 },
+      ];
+      tones.forEach((tone, idx) => {
+        addOsc("sine", rootFreq * tone.harm, idx % 2 ? 4 : -3, tone.amp, tone.harm, tone.role, 1);
+        addOsc("triangle", rootFreq * tone.harm, idx % 2 ? -5 : 6, tone.amp * 0.42, tone.harm, tone.role, 1);
+        addOsc("sine", rootFreq * tone.harm * 2, idx % 2 ? 7 : -6, tone.amp * 0.18, tone.harm * 2, tone.role, 2);
+        addOsc("sine", rootFreq * tone.harm * 4, 0, tone.amp * 0.045, tone.harm * 4, tone.role, 4);
+      });
+      addOsc("sine", rootFreq * 0.5, 0, 0.18, 0.5);
+    } else if (voiceId === "electro-edm") {
+      addOsc("square", rootFreq, -11, 0.12, 1);
+      addOsc("square", rootFreq, 12, 0.114, 1);
+      addOsc("sawtooth", rootFreq, -5, 0.13, 1);
+      addOsc("sawtooth", rootFreq, 7, 0.124, 1);
+      addOsc("square", rootFreq * 2, 4, 0.055, 2);
+      addOsc("sine", rootFreq * 0.5, 0, 0.15, 0.5);
+    } else {
+      const tones = [
+        { harm: 1, role: "tone" },
+        { harm: chord.third, role: "third" },
+        { harm: chord.fifth, role: "fifth" },
+        { harm: chord.seventh, role: "seventh" },
+        { harm: 2, role: "tone" },
+      ];
+      tones.forEach((tone, tIdx) => {
+        [-13, -4, 6, 14].forEach((detune, dIdx) => {
+          addOsc("sawtooth", rootFreq * tone.harm, detune + tIdx, 0.042, tone.harm, tone.role);
+        });
+      });
+      addOsc("sine", rootFreq * 0.5, 0, 0.11, 0.5);
+    }
+
+    let head = mix;
+    if (spec.drive) {
+      const shaper = ctx.createWaveShaper();
+      shaper.curve = makeElectroDriveCurve();
+      shaper.oversample = "2x";
+      const makeup = ctx.createGain();
+      makeup.gain.value = 1.05;
+      mix.connect(shaper);
+      shaper.connect(makeup);
+      head = makeup;
+    }
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = spec.filterType || "lowpass";
+    filter.frequency.value = voiceId === "deep-house" ? 620 : voiceId === "electro-edm" ? 780 : 540;
+    filter.Q.value = voiceId === "electro-edm" ? 3.4 : voiceId === "deep-house" ? 0.7 : 1.5;
+    head.connect(filter);
+    let filterOut = filter;
+    if (voiceId === "electro-edm") {
+      const electroBody = ctx.createBiquadFilter();
+      electroBody.type = "lowpass";
+      electroBody.frequency.value = 2400;
+      electroBody.Q.value = 0.7;
+      const bodyGain = ctx.createGain();
+      bodyGain.gain.value = 0.48;
+      const biteGain = ctx.createGain();
+      biteGain.gain.value = 0.9;
+      const electroMix = ctx.createGain();
+      electroMix.gain.value = 1;
+      head.connect(electroBody);
+      electroBody.connect(bodyGain);
+      filter.connect(biteGain);
+      bodyGain.connect(electroMix);
+      biteGain.connect(electroMix);
+      filterOut = electroMix;
+    }
+
+    let wobbleLfo = null;
+    let wobbleDepth = null;
+    if (spec.wobble) {
+      wobbleLfo = ctx.createOscillator();
+      wobbleLfo.type = "sine";
+      wobbleLfo.frequency.value = (tempo / 60) * 2;
+      wobbleDepth = ctx.createGain();
+      wobbleDepth.gain.value = 180;
+      wobbleLfo.connect(wobbleDepth);
+      wobbleDepth.connect(filter.frequency);
+      wobbleLfo.start(startAt);
+      extras.push(wobbleLfo);
+    }
+
+    const chorus = ctx.createDelay(0.05);
+    chorus.delayTime.value = 0.016;
+    const chorusLfo = ctx.createOscillator();
+    chorusLfo.type = "sine";
+    chorusLfo.frequency.value = voiceId === "deep-house" ? 0.19 : 0.28;
+    const chorusDepth = ctx.createGain();
+    chorusDepth.gain.value = voiceId === "progressive-edm" || voiceId === "future-bass" ? 0.0064 : 0.0042;
+    chorusLfo.connect(chorusDepth);
+    chorusDepth.connect(chorus.delayTime);
+    chorusLfo.start(startAt);
+    const dry = ctx.createGain();
+    dry.gain.value = 0.76;
+    const wet = ctx.createGain();
+    wet.gain.value = voiceId === "deep-house" ? 0.28 : 0.36;
+    const chorusOut = ctx.createGain();
+    filterOut.connect(dry);
+    filterOut.connect(chorus);
+    chorus.connect(wet);
+    dry.connect(chorusOut);
+    wet.connect(chorusOut);
+
+    const delay = ctx.createDelay(1.2);
+    delay.delayTime.value = voiceId === "house-trance" ? 0.375 : voiceId === "electro-edm" ? 0.1875 : 0.333;
+    const delayFb = ctx.createGain();
+    delayFb.gain.value = voiceId === "progressive-edm" ? 0.3 : 0.24;
+    const delayWet = ctx.createGain();
+    delayWet.gain.value = voiceId === "deep-house" ? 0.16 : 0.22;
+    const delayFilter = ctx.createBiquadFilter();
+    delayFilter.type = "lowpass";
+    delayFilter.frequency.value = voiceId === "deep-house" ? 1800 : 3200;
+    chorusOut.connect(delay);
+    delay.connect(delayFilter);
+    delayFilter.connect(delayFb);
+    delayFb.connect(delay);
+    delayFilter.connect(delayWet);
+
+    let tail = chorusOut;
+    if (spec.stadium) {
+      const stadium = ctx.createConvolver();
+      stadium.buffer = makeImpulse(ctx, voiceId === "future-bass" ? 3.2 : 3.8, 1.35);
+      const stDry = ctx.createGain();
+      stDry.gain.value = 0.62;
+      const stWet = ctx.createGain();
+      stWet.gain.value = voiceId === "future-bass" ? 0.4 : 0.56;
+      const stOut = ctx.createGain();
+      chorusOut.connect(stDry);
+      chorusOut.connect(stadium);
+      stadium.connect(stWet);
+      stDry.connect(stOut);
+      stWet.connect(stOut);
+      tail = stOut;
+    }
+
+    const sidechain = ctx.createGain();
+    sidechain.gain.value = 1;
+    const pulse = ctx.createGain();
+    pulse.gain.value = 1;
+    const env = ctx.createGain();
+    env.gain.value = 0.0001;
+    tail.connect(sidechain);
+    delayWet.connect(sidechain);
+    sidechain.connect(pulse);
+    pulse.connect(env);
+    const clip = ctx.createWaveShaper();
+    clip.curve = makeVoiceSoftClipCurve();
+    clip.oversample = "2x";
+    env.connect(clip);
+    clip.connect(dest);
+
+    return {
+      voiceId,
+      oscs,
+      extras,
+      mix,
+      filter,
+      chorus,
+      chorusLfo,
+      delay,
+      delayFb,
+      sidechain,
+      pulse,
+      env,
+      spec,
+      edm: true,
+      wobbleLfo,
+      wobbleDepth,
+      tempo,
+      started: true,
+    };
+  }
+
+  function createAmbientVoice(ctx, dest, voiceId, scale, bpm) {
     const spec = ambientVoiceSpec(voiceId);
     if (spec.vocal) return createVocalAmbientVoice(ctx, dest, voiceId, spec, scale);
     if (spec.nature) return createNatureAmbientVoice(ctx, dest, voiceId, spec);
+    if (spec.edm) return createEdmAmbientVoice(ctx, dest, voiceId, spec, scale, bpm);
     const mix = ctx.createGain();
     mix.gain.value = 1;
     const left = ctx.createGain();
@@ -1551,34 +1828,40 @@
   }
 
   function applyChoirHarmonics(nodes, scale) {
-    if (!nodes || !nodes.vocal) return;
-    const third = Math.pow(2, Ambient.choirThirdSemitones(scale) / 12);
+    if (!nodes) return;
+    const ratios = Ambient.scaleChordRatios(scale);
     (nodes.oscs || []).forEach((item) => {
-      if (item.role === "third") item.harm = third;
+      const partial = item.partial || 1;
+      if (item.role === "third") item.harm = ratios.third * partial;
+      else if (item.role === "fifth") item.harm = ratios.fifth * partial;
+      else if (item.role === "seventh") item.harm = ratios.seventh * partial;
     });
   }
 
+  function setAudioParam(param, value, time, ramp, tau) {
+    if (!param) return;
+    if (ramp) param.linearRampToValueAtTime(value, time);
+    else param.setTargetAtTime(value, time, tau || 0.06);
+  }
+
   function applyVocalFormants(nodes, x, time, ramp) {
-    if (!nodes || !nodes.formantA) return;
-    if (nodes.vocal) {
+    if (!nodes) return;
+    if (nodes.vocal && nodes.vocalSingers) {
       const vowel = Ambient.vowelFormants(x);
-      if (ramp) {
-        nodes.formantA.frequency.linearRampToValueAtTime(vowel.f1, time);
-        nodes.formantB.frequency.linearRampToValueAtTime(vowel.f2, time);
-        if (nodes.formantC) nodes.formantC.frequency.linearRampToValueAtTime(vowel.f3, time);
-        nodes.formantA.Q.linearRampToValueAtTime(vowel.q1, time);
-        nodes.formantB.Q.linearRampToValueAtTime(vowel.q2, time);
-        if (nodes.formantC) nodes.formantC.Q.linearRampToValueAtTime(vowel.q3, time);
-      } else {
-        nodes.formantA.frequency.setTargetAtTime(vowel.f1, time, 0.06);
-        nodes.formantB.frequency.setTargetAtTime(vowel.f2, time, 0.06);
-        if (nodes.formantC) nodes.formantC.frequency.setTargetAtTime(vowel.f3, time, 0.06);
-        nodes.formantA.Q.setTargetAtTime(vowel.q1, time, 0.07);
-        nodes.formantB.Q.setTargetAtTime(vowel.q2, time, 0.07);
-        if (nodes.formantC) nodes.formantC.Q.setTargetAtTime(vowel.q3, time, 0.07);
-      }
+      nodes.vocalSingers.forEach((singer) => {
+        const scale = singer.formantScale || 1;
+        (singer.formants || []).forEach((bp, idx) => {
+          setAudioParam(bp.frequency, vowel["f" + (idx + 1)] * scale, time, ramp, 0.06);
+          setAudioParam(bp.Q, vowel["q" + (idx + 1)], time, ramp, 0.07);
+        });
+        if (singer.singerPeak) {
+          setAudioParam(singer.singerPeak.frequency, vowel.singerHz * scale, time, ramp, 0.06);
+          setAudioParam(singer.singerPeak.gain, 3.6 + vowel.singerGain, time, ramp, 0.08);
+        }
+      });
       return;
     }
+    if (!nodes.formantA) return;
     const vowel = 0.35 + x * 0.65;
     if (ramp) {
       nodes.formantA.frequency.linearRampToValueAtTime(520 + vowel * 280, time);
@@ -1633,6 +1916,10 @@
     });
     nodes.filter.frequency.setTargetAtTime(filter.cutoff, t, 0.04);
     nodes.filter.Q.setTargetAtTime(filter.q, t, 0.05);
+    if (nodes.wobbleDepth) {
+      const depth = Math.max(40, filter.cutoff * (filter.wobble || 0.28));
+      nodes.wobbleDepth.gain.setTargetAtTime(depth, t, 0.05);
+    }
     applyVocalFormants(nodes, x, t, false);
   }
 
@@ -1658,6 +1945,9 @@
     });
     nodes.filter.frequency.setValueAtTime(firstFilt.cutoff, t0);
     nodes.filter.Q.setValueAtTime(firstFilt.q, t0);
+    if (nodes.wobbleDepth) {
+      nodes.wobbleDepth.gain.setValueAtTime(Math.max(40, firstFilt.cutoff * (firstFilt.wobble || 0.28)), t0);
+    }
     applyVocalFormants(nodes, first.x, t0, false);
     for (let t = step; t <= durationSec + 0.0001; t += step) {
       const pt = Ambient.sampleCurve(curve, t % loopDur, loopDur);
@@ -1670,6 +1960,9 @@
       });
       nodes.filter.frequency.linearRampToValueAtTime(filt.cutoff, when);
       nodes.filter.Q.linearRampToValueAtTime(filt.q, when);
+      if (nodes.wobbleDepth) {
+        nodes.wobbleDepth.gain.linearRampToValueAtTime(Math.max(40, filt.cutoff * (filt.wobble || 0.28)), when);
+      }
       applyVocalFormants(nodes, pt.x, when, true);
     }
   }
@@ -1684,6 +1977,26 @@
       pulseGain.gain.setTargetAtTime(1, when, 0.008);
       pulseGain.gain.setTargetAtTime(0.18, when + step * 0.42, 0.035);
     }
+  }
+
+  function scheduleHouseSidechain(gainParam, bpm, durationSec, startTime) {
+    if (!gainParam) return;
+    const beat = 60 / Math.max(40, Number(bpm) || 120);
+    const t0 = startTime || 0;
+    gainParam.cancelScheduledValues(t0);
+    gainParam.setValueAtTime(0.6, t0);
+    for (let t = 0; t < durationSec; t += beat) {
+      const when = t0 + t;
+      gainParam.setTargetAtTime(0.56, when, 0.012);
+      gainParam.setTargetAtTime(1, when + beat * 0.16, 0.085);
+    }
+  }
+
+  function refreshAmbientTempoNodes(nodes, bpm) {
+    if (!nodes) return;
+    const tempo = Math.max(40, Number(bpm) || 120);
+    nodes.tempo = tempo;
+    if (nodes.wobbleLfo) nodes.wobbleLfo.frequency.value = (tempo / 60) * 2;
   }
 
   function cloneBuffer(ctx, buffer) {
@@ -3034,12 +3347,16 @@
         this.stopAmbientVoice(true, i);
       }
       if (!runtime.nodes) {
-        runtime.nodes = createAmbientVoice(this.ctx, nodes.input, state.voice, this.currentAmbientScale());
+        runtime.nodes = createAmbientVoice(this.ctx, nodes.input, state.voice, this.currentAmbientScale(), this.masterBpm);
         const now = this.ctx.currentTime;
         runtime.nodes.env.gain.cancelScheduledValues(now);
         runtime.nodes.env.gain.setValueAtTime(0.0001, now);
         runtime.nodes.env.gain.setTargetAtTime(0.9, now, Math.max(0.03, runtime.nodes.spec.attack * 0.45));
         runtime.pulseNext = now;
+        runtime.sidechainNext = now;
+        if (runtime.nodes.sidechain && runtime.nodes.spec && runtime.nodes.spec.sidechain) {
+          scheduleHouseSidechain(runtime.nodes.sidechain.gain, this.masterBpm, 0.6, now);
+        }
       } else {
         const now = this.ctx.currentTime;
         runtime.nodes.env.gain.cancelScheduledValues(now);
@@ -3173,6 +3490,10 @@
         if (runtime.nodes && state.trancePulse && this.ctx) {
           this.scheduleLiveTrancePulse(i);
         }
+        if (runtime.nodes && runtime.nodes.spec && runtime.nodes.spec.sidechain && this.ctx) {
+          this.scheduleLiveHouseSidechain(i);
+        }
+        if (runtime.nodes) refreshAmbientTempoNodes(runtime.nodes, this.masterBpm);
       }
     }
 
@@ -3198,15 +3519,40 @@
       }
     }
 
+    scheduleLiveHouseSidechain(slotIndex) {
+      const i = slotIndex == null ? this.activeAmbientSlot : slotIndex;
+      const runtime = this.slotRuntime(i);
+      const nodes = runtime.nodes;
+      if (!nodes || !nodes.sidechain || !this.ctx) return;
+      const beat = 60 / this.masterBpm;
+      const now = this.ctx.currentTime;
+      if (!runtime.sidechainNext || runtime.sidechainNext < now - beat) {
+        const origin = this.playing ? this.startedAt - this.pauseOffset : now;
+        const elapsed = Math.max(0, now - origin);
+        runtime.sidechainNext = origin + Math.ceil(elapsed / beat) * beat;
+        if (runtime.sidechainNext < now) runtime.sidechainNext += beat;
+      }
+      const horizon = now + 0.18;
+      while (runtime.sidechainNext < horizon) {
+        const when = runtime.sidechainNext;
+        nodes.sidechain.gain.setTargetAtTime(0.56, when, 0.012);
+        nodes.sidechain.gain.setTargetAtTime(1, when + beat * 0.16, 0.085);
+        runtime.sidechainNext += beat;
+      }
+    }
+
     renderAmbientWaveOffline(ctx, dest, durationSec, slotIndex) {
       const state = this.ambientSlots[slotIndex == null ? 0 : slotIndex];
       if (!state || !state.curve || !state.curve.length) return;
       const scale = this.currentAmbientScale();
-      const voice = createAmbientVoice(ctx, dest, state.voice, scale);
+      const voice = createAmbientVoice(ctx, dest, state.voice, scale, this.masterBpm);
       const loopDur = Ambient.loopDurationSec(state.loopBars, this.masterBpm);
       voice.env.gain.setValueAtTime(0.0001, 0);
       voice.env.gain.linearRampToValueAtTime(0.9, 0.08);
       scheduleAmbientCurve(voice, state.curve, loopDur, durationSec, state, scale, 0.02);
+      if (voice.sidechain && voice.spec && voice.spec.sidechain) {
+        scheduleHouseSidechain(voice.sidechain.gain, this.masterBpm, durationSec, 0.02);
+      }
       if (state.trancePulse) {
         scheduleTrancePulse(voice.pulse, voice.filter, this.masterBpm, durationSec, 0.02, state.voice === "goa");
       }
@@ -3484,20 +3830,34 @@
       const xx = x == null ? 0.5 : x;
       const yy = y == null ? 0.5 : y;
       const scale = this.currentAmbientScale();
-      const nodes = createAmbientVoice(offline, dest, voice, scale);
+      const nodes = createAmbientVoice(offline, dest, voice, scale, this.masterBpm);
       nodes.env.gain.setValueAtTime(0.0001, 0);
       nodes.env.gain.linearRampToValueAtTime(0.9, 0.08);
       const midi = Ambient.mappedMidi(yy, { rootMidi: this.ambient.rootMidi, range: this.ambient.range, glide: this.ambient.glide }, scale);
       const freq = Ambient.midiToFreq(midi);
       const filter = Ambient.xToFilter(xx, yy, voice);
       applyAmbientTone(nodes, freq, filter, 0.02, false, { scale, x: xx, y: yy });
+      if (nodes.sidechain && nodes.spec && nodes.spec.sidechain) {
+        scheduleHouseSidechain(nodes.sidechain.gain, this.masterBpm, duration, 0.02);
+      }
       stopAmbientVoiceNodes(nodes, duration);
       const rendered = await offline.startRendering();
       const stats = this.bufferStats(rendered);
+      const windows = [];
+      const data = rendered.getChannelData(0);
+      const win = Math.max(1, Math.floor(data.length / 8));
+      for (let w = 0; w < 8; w++) {
+        let sumSq = 0;
+        const start = w * win;
+        const end = Math.min(data.length, start + win);
+        for (let i = start; i < end; i++) sumSq += data[i] * data[i];
+        windows.push(Math.sqrt(sumSq / Math.max(1, end - start)));
+      }
       return {
         voice,
         peak: stats.peak,
         rms: stats.rms,
+        windows,
         duration,
         sampleRate,
       };
