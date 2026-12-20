@@ -6,17 +6,17 @@ An arthritis-friendly, recording-engineer-style multi-track console for shaping 
 
 - Six built-in Web Audio stems: Drums, Pads & Strings, Horns & Brass, Rhodes & Keys, Bass, and Percussion & Fills
 - Blank Mix for a clean slate, plus the five one-tap style presets
-- Step sequencer with a Beat Grid plus stackable Instrument Tracks (Track 2, Track 3, Track 4, and more) with 16 or 32 steps, scale lock, and Quick Fill
+- Step sequencer with an 8-row Beat Grid (Kick, Snare, Hi-Hat, Tom/Clap, Conga, Heavy Cymbal, Triangle, Shaker) plus stackable Instrument Tracks (Track 2, Track 3, Track 4, and more) with 16 or 32 steps, scale lock, and Quick Fill
 - Each stacked track has its own voice, mute, solo, clear, Hold Connected Notes, Drive %, and a matching mixing-desk channel
 - Hold Connected Notes ties neighboring boxes on the same row into one unbroken sustained tone
 - Synth wheels for Distortion / Drive, Pitch Bend, and Wobble / Mod, plus per-track Drive
 - Speak a Beat: microphone count-in, Beatbox Mode, Dot-Dash Mode, sensitivity, and re-analyze
 - Assign a vocal rhythm to Drums, Bass, Rhodes & Keys, Horns, Pads, Percussion, or any stacked instrument track
-- Live Drum Pads and an on-screen keyboard with Piano, Organ, Synth, Harpsichord, Rhodes, Bass, Horns, Pads, Marimba, Saxophone, Trumpet, Vibraphone, and Plucked Guitar
+- Live Drum Pads in a 4×2 grid for all 8 Beat Grid voices, plus an on-screen keyboard with Piano, Organ, Synth, Harpsichord, Rhodes, Bass, Horns, Pads, Marimba, Saxophone, Trumpet, Vibraphone, and Plucked Guitar
 - Import WAV/MP3 files onto any track or as an added custom track
 - Large volume faders, per-track BPM, mute/solo, and live VU meters
 - Master BPM Sync Lock at 120 BPM, with per-track unlock
-- Named mix save/load in `localStorage`, including stacked instrument tracks, voices, sustain, and drive
+- Named mix save/load in `localStorage`, including all 8 Beat Grid rows, stacked instrument tracks, voices, sustain, and drive. Older 4-row drum mixes still load cleanly.
 - Play / Pause / Stop / Loop, beat counter, and a 0.5s photo-cut flash
 - Export the current mix, including stacked instruments, tied notes, and drive, to a normalized WAV (41s or 70s)
 

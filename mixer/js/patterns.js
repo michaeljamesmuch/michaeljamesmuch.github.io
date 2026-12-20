@@ -293,11 +293,16 @@
 
   const SEQ_MAX_STEPS = 32;
   const SEQ_DRUMS = [
-    { id: "kick", name: "Kick" },
-    { id: "snare", name: "Snare" },
-    { id: "hat", name: "Hi-Hat" },
-    { id: "tom", name: "Tom/Clap" },
+    { id: "kick", name: "Kick", padName: "Kick" },
+    { id: "snare", name: "Snare", padName: "Snare" },
+    { id: "hat", name: "Hi-Hat", padName: "Hi-Hat" },
+    { id: "tom", name: "Tom/Clap", padName: "Tom" },
+    { id: "conga", name: "Conga", padName: "Conga" },
+    { id: "cymbal", name: "Heavy Cymbal", padName: "Heavy Cymbal" },
+    { id: "triangle", name: "Triangle", padName: "Triangle" },
+    { id: "shaker", name: "Shaker", padName: "Shaker" },
   ];
+  const SEQ_DRUM_IDS = SEQ_DRUMS.map((drum) => drum.id);
   const SEQ_SCALES = {
     cMinor: { id: "cMinor", name: "C Minor", notes: [72, 70, 67, 65, 63, 60], root: 60, fifth: 67 },
     cMajor: { id: "cMajor", name: "C Major", notes: [72, 69, 67, 64, 62, 60], root: 60, fifth: 67 },
@@ -326,7 +331,7 @@
   const INSTRUMENT_TRACK_COLORS = ["#7ad0b0", "#e0a23a", "#6aa7e0", "#d46a8a", "#c9844a", "#d4af37"];
   const NEW_TRACK_VOICES = ["marimba", "sax", "harpsichord", "trumpet", "vibraphone", "guitar"];
   const SEQ_TRACKS = [
-    { id: "seqBeat", name: "Seq Drums", role: "Your sequenced drum pattern", color: "#e0a23a", sequencer: true },
+    { id: "seqBeat", name: "Seq Drums", role: "Kick, snare, hats, toms, and percussion", color: "#e0a23a", sequencer: true },
     { id: "seqBass", name: "Seq Bass", role: "Rhythm-locked bassline", color: "#c9844a", sequencer: true },
     { id: "seqKeys", name: "Seq Keys", role: "Rhythm-locked Rhodes and keys", color: "#3dcc8a", sequencer: true },
     { id: "seqHorns", name: "Seq Horns", role: "Rhythm-locked brass stabs", color: "#e0c36a", sequencer: true },
@@ -345,6 +350,14 @@
 
   function emptySeqRow() {
     return Array(SEQ_MAX_STEPS).fill(0);
+  }
+
+  function emptyBeatRows() {
+    const beat = {};
+    SEQ_DRUM_IDS.forEach((id) => {
+      beat[id] = emptySeqRow();
+    });
+    return beat;
   }
 
   function emptyPart() {
@@ -477,12 +490,7 @@
       keysVoice: "rhodes",
       liveVoice: "rhodes",
       activeTrackId: "melody",
-      beat: {
-        kick: emptySeqRow(),
-        snare: emptySeqRow(),
-        hat: emptySeqRow(),
-        tom: emptySeqRow(),
-      },
+      beat: emptyBeatRows(),
       melody,
       melodyTracks: defaultInstrumentTracks("rhodes", melody),
       parts: {
@@ -502,6 +510,7 @@
     PRESET_ORDER,
     SEQ_MAX_STEPS,
     SEQ_DRUMS,
+    SEQ_DRUM_IDS,
     SEQ_SCALES,
     SEQ_SCALE_ORDER,
     SEQ_VOICES,
@@ -514,6 +523,7 @@
     SEQ_TRACKS,
     ASSIGN_TARGETS,
     emptySequencer,
+    emptyBeatRows,
     emptyPart,
     voiceMeta,
     voiceName,

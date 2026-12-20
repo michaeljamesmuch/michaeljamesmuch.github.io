@@ -203,13 +203,14 @@
     return { hits, mode, steps, bpm, sensitivity, sampleRate };
   }
 
+  const BEAT_ROWS = ["kick", "snare", "hat", "tom", "conga", "cymbal", "triangle", "shaker"];
+
   function emptyBeat() {
-    return {
-      kick: Array(32).fill(0),
-      snare: Array(32).fill(0),
-      hat: Array(32).fill(0),
-      tom: Array(32).fill(0),
-    };
+    const beat = {};
+    BEAT_ROWS.forEach((row) => {
+      beat[row] = Array(32).fill(0);
+    });
+    return beat;
   }
 
   function applyHitsToBeat(hits, options) {
@@ -219,8 +220,9 @@
     const target = opts.target || "beat";
     const beat = emptyBeat();
     if (!overwrite && opts.existingBeat) {
-      ["kick", "snare", "hat", "tom"].forEach((row) => {
-        for (let i = 0; i < 32; i++) beat[row][i] = opts.existingBeat[row][i] || 0;
+      BEAT_ROWS.forEach((row) => {
+        const src = opts.existingBeat[row] || [];
+        for (let i = 0; i < 32; i++) beat[row][i] = src[i] || 0;
       });
     }
     const melody = Array(32).fill(null);
@@ -250,6 +252,7 @@
         return;
       }
       const drum = hit.drum || "snare";
+      if (!beat[drum]) return;
       beat[drum][step] = Math.max(beat[drum][step], hit.vel || 0.9);
     });
     return { beat, melody };
