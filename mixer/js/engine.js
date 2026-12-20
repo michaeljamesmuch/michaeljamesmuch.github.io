@@ -5,6 +5,7 @@
     TRACKS,
     PRESETS,
     SEQ_TRACKS,
+    SEQ_DRUM_IDS,
     SEQ_SCALES,
     SEQ_VOICE_IDS,
     SUSTAIN_VOICES,
@@ -25,6 +26,14 @@
 
   function midiToFreq(m) {
     return 440 * Math.pow(2, (m - 69) / 12);
+  }
+
+  function cloneBeatRows(beat) {
+    const next = {};
+    SEQ_DRUM_IDS.forEach((id) => {
+      next[id] = beat && beat[id] ? beat[id].slice() : Array(32).fill(0);
+    });
+    return next;
   }
 
   let captureTrackId = null;
@@ -151,13 +160,53 @@
   }
 
   function playHat(ctx, dest, noise, time, vel, open) {
-    playNoiseHit(ctx, dest, noise, time, vel, {
-      type: "highpass",
-      freq: open ? 6500 : 7800,
-      q: 0.7,
-      peak: open ? 0.16 : 0.11,
-      decay: open ? 0.18 : 0.042,
+    const decay = open ? 0.2 : 0.068;
+    const noisePeak = (open ? 0.46 : 0.42) * vel;
+
+    const src = ctx.createBufferSource();
+    src.buffer = noise;
+    const high = ctx.createBiquadFilter();
+    high.type = "highpass";
+    high.frequency.value = 3400;
+    high.Q.value = 0.7;
+    const presence = ctx.createBiquadFilter();
+    presence.type = "bandpass";
+    presence.frequency.value = open ? 5200 : 5800;
+    presence.Q.value = 0.72;
+    const air = ctx.createBiquadFilter();
+    air.type = "peaking";
+    air.frequency.value = 6800;
+    air.Q.value = 0.9;
+    air.gain.value = 4.5;
+    const g = envGain(ctx, dest, time, noisePeak, 0.0014, 0, decay);
+    src.connect(high);
+    high.connect(presence);
+    presence.connect(air);
+    air.connect(g);
+    src.start(time);
+    src.stop(time + decay + 0.05);
+
+    const partials = open
+      ? [[3680, "square", 0.07], [4920, "triangle", 0.055], [6410, "square", 0.04], [7860, "triangle", 0.028]]
+      : [[3820, "square", 0.078], [5180, "triangle", 0.058], [6620, "square", 0.042], [8040, "triangle", 0.03]];
+    partials.forEach(([freq, type, amp]) => {
+      const osc = makeOsc(ctx);
+      osc.type = type;
+      osc.frequency.value = freq;
+      const og = envGain(ctx, dest, time, amp * vel, 0.001, 0, decay * 0.82);
+      osc.connect(og);
+      osc.start(time);
+      osc.stop(time + decay + 0.04);
     });
+
+    const click = makeOsc(ctx);
+    click.type = "square";
+    click.frequency.setValueAtTime(6200, time);
+    click.frequency.exponentialRampToValueAtTime(3100, time + 0.016);
+    const cg = envGain(ctx, dest, time, 0.14 * vel, 0.001, 0, 0.018);
+    click.connect(cg);
+    click.start(time);
+    click.stop(time + 0.03);
   }
 
   function playClap(ctx, dest, noise, time, vel) {
@@ -622,6 +671,132 @@
     osc.stop(time + 0.2);
   }
 
+  function playSeqConga(ctx, dest, noise, time, vel) {
+    const body = makeOsc(ctx);
+    body.type = "sine";
+    body.frequency.setValueAtTime(268, time);
+    body.frequency.exponentialRampToValueAtTime(142, time + 0.048);
+    const bg = envGain(ctx, dest, time, 0.78 * vel, 0.003, 0.012, 0.2);
+    body.connect(bg);
+    body.start(time);
+    body.stop(time + 0.24);
+
+    const wood = makeOsc(ctx);
+    wood.type = "triangle";
+    wood.frequency.setValueAtTime(412, time);
+    wood.frequency.exponentialRampToValueAtTime(228, time + 0.04);
+    const wg = envGain(ctx, dest, time, 0.22 * vel, 0.002, 0, 0.09);
+    wood.connect(wg);
+    wood.start(time);
+    wood.stop(time + 0.12);
+
+    playNoiseHit(ctx, dest, noise, time, vel, {
+      type: "bandpass",
+      freq: 1950,
+      q: 1.15,
+      peak: 0.34,
+      decay: 0.045,
+    });
+    playNoiseHit(ctx, dest, noise, time, vel, {
+      type: "bandpass",
+      freq: 860,
+      q: 0.9,
+      peak: 0.16,
+      decay: 0.07,
+    });
+  }
+
+  function playHeavyCymbal(ctx, dest, noise, time, vel) {
+    const decay = 0.78;
+    playNoiseHit(ctx, dest, noise, time, vel, {
+      type: "highpass",
+      freq: 3800,
+      q: 0.65,
+      peak: 0.38,
+      decay,
+    });
+    playNoiseHit(ctx, dest, noise, time, vel, {
+      type: "bandpass",
+      freq: 6200,
+      q: 0.7,
+      peak: 0.32,
+      decay: 0.62,
+    });
+    playNoiseHit(ctx, dest, noise, time, vel, {
+      type: "bandpass",
+      freq: 4550,
+      q: 0.85,
+      peak: 0.22,
+      decay: 0.7,
+    });
+    [[3120, 0.09], [4280, 0.075], [5470, 0.06], [6890, 0.048], [8120, 0.034], [2360, 0.05]].forEach(([freq, amp], i) => {
+      const osc = makeOsc(ctx);
+      osc.type = i % 2 ? "square" : "triangle";
+      osc.frequency.value = freq;
+      const g = envGain(ctx, dest, time, amp * vel, 0.002, 0.02, decay * (0.78 + (i % 3) * 0.06));
+      osc.connect(g);
+      osc.start(time);
+      osc.stop(time + decay + 0.05);
+    });
+  }
+
+  function playTriangle(ctx, dest, time, vel) {
+    [[2860, 0.28, 0.72], [3410, 0.21, 0.64], [4180, 0.16, 0.58], [4970, 0.12, 0.5], [5620, 0.09, 0.44], [6080, 0.065, 0.38]].forEach(([freq, amp, decay]) => {
+      const osc = makeOsc(ctx);
+      osc.type = "sine";
+      osc.frequency.value = freq;
+      const g = envGain(ctx, dest, time, amp * vel, 0.0015, 0.008, decay);
+      osc.connect(g);
+      osc.start(time);
+      osc.stop(time + decay + 0.05);
+    });
+    const ping = makeOsc(ctx);
+    ping.type = "triangle";
+    ping.frequency.setValueAtTime(5340, time);
+    ping.frequency.exponentialRampToValueAtTime(3920, time + 0.03);
+    const pg = envGain(ctx, dest, time, 0.1 * vel, 0.001, 0, 0.04);
+    ping.connect(pg);
+    ping.start(time);
+    ping.stop(time + 0.06);
+  }
+
+  function playShaker(ctx, dest, noise, time, vel) {
+    playNoiseHit(ctx, dest, noise, time, vel, {
+      type: "bandpass",
+      freq: 5200,
+      q: 1.05,
+      peak: 0.92,
+      decay: 0.042,
+    });
+    playNoiseHit(ctx, dest, noise, time + 0.028, vel * 0.92, {
+      type: "bandpass",
+      freq: 6100,
+      q: 1.2,
+      peak: 0.78,
+      decay: 0.05,
+    });
+    playNoiseHit(ctx, dest, noise, time, vel, {
+      type: "bandpass",
+      freq: 3900,
+      q: 0.8,
+      peak: 0.34,
+      decay: 0.06,
+    });
+  }
+
+  function playSeqDrum(ctx, dest, noise, kind, time, vel, clapScale) {
+    if (kind === "kick") playKick(ctx, dest, time, vel);
+    else if (kind === "snare") playSnare(ctx, dest, noise, time, vel);
+    else if (kind === "hat") playHat(ctx, dest, noise, time, vel, false);
+    else if (kind === "tom") {
+      playTom(ctx, dest, time, 48, vel);
+      playClap(ctx, dest, noise, time, vel * (clapScale == null ? 0.7 : clapScale));
+    } else if (kind === "conga") playSeqConga(ctx, dest, noise, time, vel);
+    else if (kind === "cymbal") playHeavyCymbal(ctx, dest, noise, time, vel);
+    else if (kind === "triangle") playTriangle(ctx, dest, time, vel);
+    else if (kind === "shaker") playShaker(ctx, dest, noise, time, vel);
+  }
+
   function playTom(ctx, dest, time, midi, vel) {
     const osc = makeOsc(ctx);
     osc.type = "sine";
@@ -752,12 +927,7 @@
         keysVoice: src.keysVoice || "rhodes",
         liveVoice: src.liveVoice || "rhodes",
         activeTrackId: src.activeTrackId || "melody",
-        beat: {
-          kick: src.beat.kick.slice(),
-          snare: src.beat.snare.slice(),
-          hat: src.beat.hat.slice(),
-          tom: src.beat.tom.slice(),
-        },
+        beat: cloneBeatRows(src.beat),
         melody: this.clonePart(src.melody),
         melodyTracks: (src.melodyTracks || []).map((track) => cloneInstrumentTrack(track)),
         parts: {
@@ -783,7 +953,7 @@
       next.voice = allowed.indexOf(saved.voice) >= 0 ? saved.voice : "rhodes";
       next.keysVoice = allowed.indexOf(saved.keysVoice) >= 0 ? saved.keysVoice : "rhodes";
       next.liveVoice = allowed.indexOf(saved.liveVoice) >= 0 ? saved.liveVoice : "rhodes";
-      ["kick", "snare", "hat", "tom"].forEach((row) => {
+      SEQ_DRUM_IDS.forEach((row) => {
         const src = saved.beat && saved.beat[row] ? saved.beat[row] : [];
         for (let i = 0; i < 32; i++) next.beat[row][i] = src[i] ? Number(src[i]) : 0;
       });
@@ -1012,7 +1182,7 @@
     }
 
     clearBeatGrid() {
-      ["kick", "snare", "hat", "tom"].forEach((row) => {
+      SEQ_DRUM_IDS.forEach((row) => {
         this.sequencer.beat[row] = Array(32).fill(0);
       });
     }
@@ -1307,13 +1477,7 @@
       if (!nodes) return;
       const time = this.ctx.currentTime + 0.01;
       const v = vel || 0.95;
-      if (kind === "kick") playKick(this.ctx, nodes.input, time, v);
-      if (kind === "snare") playSnare(this.ctx, nodes.input, this.noise, time, v);
-      if (kind === "hat") playHat(this.ctx, nodes.input, this.noise, time, v, false);
-      if (kind === "tom") {
-        playTom(this.ctx, nodes.input, time, 48, v);
-        playClap(this.ctx, nodes.input, this.noise, time, v * 0.7);
-      }
+      playSeqDrum(this.ctx, nodes.input, this.noise, kind, time, v);
     }
 
     playClick(time, accent) {
@@ -1676,13 +1840,9 @@
       if (track.id === "seqBeat") {
         const s = step % this.sequencer.steps;
         const d = this.sequencer.beat;
-        if (d.kick[s]) playKick(ctx, dest, time, d.kick[s]);
-        if (d.snare[s]) playSnare(ctx, dest, this.noise, time, d.snare[s]);
-        if (d.hat[s]) playHat(ctx, dest, this.noise, time, d.hat[s], false);
-        if (d.tom[s]) {
-          playTom(ctx, dest, time, 48, d.tom[s]);
-          playClap(ctx, dest, this.noise, time, d.tom[s] * 0.65);
-        }
+        SEQ_DRUM_IDS.forEach((kind) => {
+          if (d[kind] && d[kind][s]) playSeqDrum(ctx, dest, this.noise, kind, time, d[kind][s], 0.65);
+        });
       }
 
       if (track.id === "seqMelody" || String(track.id).indexOf("seqInst") === 0) {
@@ -1812,6 +1972,45 @@
         });
       }
       this.applyMix();
+    }
+
+    bufferStats(buffer) {
+      let peak = 0;
+      let sumSq = 0;
+      let count = 0;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const data = buffer.getChannelData(c);
+        for (let i = 0; i < data.length; i++) {
+          const v = data[i];
+          peak = Math.max(peak, Math.abs(v));
+          sumSq += v * v;
+          count += 1;
+        }
+      }
+      return {
+        peak,
+        rms: Math.sqrt(sumSq / Math.max(1, count)),
+      };
+    }
+
+    async measureDrumVoice(kind, vel) {
+      const sampleRate = 44100;
+      const duration = kind === "cymbal" || kind === "triangle" ? 1.15 : 0.55;
+      const offline = new OfflineAudioContext(2, Math.floor(sampleRate * duration), sampleRate);
+      const noise = makeNoise(offline);
+      const dest = offline.createGain();
+      dest.gain.value = 1;
+      dest.connect(offline.destination);
+      playSeqDrum(offline, dest, noise, kind, 0.02, vel == null ? 0.95 : vel, 0.65);
+      const rendered = await offline.startRendering();
+      const stats = this.bufferStats(rendered);
+      return {
+        kind,
+        peak: stats.peak,
+        rms: stats.rms,
+        duration,
+        sampleRate,
+      };
     }
 
     async renderWav(durationSec) {

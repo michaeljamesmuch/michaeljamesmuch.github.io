@@ -1349,6 +1349,7 @@
     setTrackVolume,
     setTrackBpm,
     exportWav: (sec) => engine.renderWav(sec || engine.exportDuration),
+    measureDrumVoice: (kind, vel) => engine.measureDrumVoice(kind, vel),
     getLevels: () => ({ master: engine.masterLevel, tracks: { ...engine.levels }, playing: engine.playing }),
     snapshot: () => engine.snapshot(),
     analyzeSynthetic: (kind, mode) => {

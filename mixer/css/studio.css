@@ -491,11 +491,18 @@ input[type="range"]::-moz-range-thumb {
   color: var(--amber-2);
 }
 
-.seq-toolbar, .assign-row, .voice-row, .pad-row {
+.seq-toolbar, .assign-row, .voice-row {
   display: flex;
   flex-wrap: wrap;
   gap: 10px;
   align-items: center;
+  margin-top: 10px;
+}
+
+.pad-row {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
   margin-top: 10px;
 }
 
@@ -526,6 +533,19 @@ input[type="range"]::-moz-range-thumb {
   grid-template-columns: 88px repeat(var(--steps), minmax(44px, 1fr));
   gap: 6px;
   min-width: calc(88px + var(--steps) * 48px);
+}
+
+.seq-grid.beat {
+  grid-template-columns: 118px repeat(var(--steps), minmax(44px, 1fr));
+  min-width: calc(118px + var(--steps) * 48px);
+}
+
+.seq-grid.beat .seq-label {
+  justify-items: start;
+  padding-left: 4px;
+  font-size: 12px;
+  line-height: 1.15;
+  text-align: left;
 }
 
 .seq-label, .seq-num {
@@ -747,9 +767,12 @@ input[type="range"]::-moz-range-thumb {
 }
 
 .btn.pad {
-  flex: 1 1 140px;
-  min-height: 72px;
-  font-size: 20px;
+  width: 100%;
+  min-height: 80px;
+  font-size: 18px;
+  padding: 8px 6px;
+  line-height: 1.15;
+  white-space: normal;
 }
 
 .keyboard {
@@ -802,4 +825,9 @@ input[type="range"]::-moz-range-thumb {
   .voice-row .btn { flex: 0 0 auto; }
   .inst-track-head { flex-direction: column; align-items: stretch; }
   .inst-track .select-label { min-width: 0; width: 100%; }
+  .btn.pad { min-height: 74px; font-size: 15px; }
+  .seq-grid.beat {
+    grid-template-columns: 104px repeat(var(--steps), minmax(44px, 1fr));
+    min-width: calc(104px + var(--steps) * 48px);
+  }
 }
