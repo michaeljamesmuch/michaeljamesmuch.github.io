@@ -139,6 +139,9 @@
     btnAmbientBars8: document.getElementById("btnAmbientBars8"),
     ambientProgress: document.getElementById("ambientProgress"),
     ambientStatus: document.getElementById("ambientStatus"),
+    ambientSilenceBanner: document.getElementById("ambientSilenceBanner"),
+    ambientSilenceText: document.getElementById("ambientSilenceText"),
+    btnAmbientFixSound: document.getElementById("btnAmbientFixSound"),
   };
 
   let pendingTrackId = null;
@@ -159,6 +162,8 @@
   let recState = null;
   let ambientTrail = [];
   let ambientPadBound = false;
+  let ambientPadHeld = false;
+  let ambientPadPointerId = null;
 
   function volLabel(gain) {
     return Math.round(gain * 100) + "% · " + StudioAudio.dbFromGain(gain);
@@ -325,6 +330,7 @@
     engine.applyMix();
     if (engine.mixdownRecording) engine.captureMixdownSample(true);
     syncFaderUi(id);
+    updateAmbientChrome();
   }
 
   function syncFaderUi(id) {
@@ -496,6 +502,7 @@
         engine.applyMix();
         if (engine.mixdownRecording) engine.captureMixdownSample(true);
         renderChannels();
+        updateAmbientChrome();
       });
     });
     els.channelRack.querySelectorAll("[data-solo]").forEach((el) => {
@@ -505,6 +512,7 @@
         engine.applyMix();
         if (engine.mixdownRecording) engine.captureMixdownSample(true);
         renderChannels();
+        updateAmbientChrome();
       });
     });
     els.channelRack.querySelectorAll("[data-import]").forEach((el) => {
@@ -711,6 +719,7 @@
         engine.applyMix();
         renderInstrumentTracks();
         renderChannels();
+        updateAmbientChrome();
       });
     });
     els.instrumentTracks.querySelectorAll("[data-inst-solo]").forEach((btn) => {
@@ -722,6 +731,7 @@
         engine.applyMix();
         renderInstrumentTracks();
         renderChannels();
+        updateAmbientChrome();
       });
     });
     els.instrumentTracks.querySelectorAll("[data-inst-drive]").forEach((el) => {
@@ -1236,6 +1246,7 @@
     els.masterVolValue.textContent = volLabel(engine.masterVolume);
     engine.applyMix();
     if (engine.mixdownRecording) engine.captureMixdownSample(true);
+    updateAmbientChrome();
   }
   els.masterVol.addEventListener("input", () => setMasterVol(Number(els.masterVol.value)));
   els.masterVolDown.addEventListener("click", () => setMasterVol(Math.round(engine.masterVolume * 100) - 5));
@@ -1485,9 +1496,10 @@
   });
 
   function ambientPadPoint(ev) {
+    const src = (ev.touches && ev.touches[0]) || (ev.changedTouches && ev.changedTouches[0]) || ev;
     const rect = els.ambientPad.getBoundingClientRect();
-    const x = Math.max(0, Math.min(1, (ev.clientX - rect.left) / Math.max(1, rect.width)));
-    const y = Math.max(0, Math.min(1, 1 - (ev.clientY - rect.top) / Math.max(1, rect.height)));
+    const x = Math.max(0, Math.min(1, (src.clientX - rect.left) / Math.max(1, rect.width)));
+    const y = Math.max(0, Math.min(1, 1 - (src.clientY - rect.top) / Math.max(1, rect.height)));
     return { x, y };
   }
 
@@ -1620,6 +1632,19 @@
     else if (engine.ambient.curve.length) els.ambientStatus.textContent = "Recorded wave is looping with the mix. Drag the pad to play live, or tap Clear Wave to erase it.";
     else if (engine.ambient.holdTone) els.ambientStatus.textContent = "Hold Tone is on. The pad stays humming after you lift your finger.";
     else els.ambientStatus.textContent = "Touch the square and drag. Hold Tone keeps the wave humming after you lift your finger. Trance Pulse is off for pure ambient waves.";
+    updateAmbientSilenceBanner();
+  }
+
+  function updateAmbientSilenceBanner() {
+    if (!els.ambientSilenceBanner || !els.ambientSilenceText) return;
+    const silence = engine.activeWavePadSilence();
+    if (!silence) {
+      els.ambientSilenceBanner.hidden = true;
+      els.ambientSilenceText.textContent = "";
+      return;
+    }
+    els.ambientSilenceBanner.hidden = false;
+    els.ambientSilenceText.textContent = silence.message;
   }
 
   function renderAmbientPad() {
@@ -1753,34 +1778,73 @@
     if (ambientPadBound || !els.ambientPad) return;
     ambientPadBound = true;
     const pad = els.ambientPad;
-    const blockTouch = (ev) => {
-      ev.preventDefault();
-    };
-    pad.addEventListener("touchstart", blockTouch, { passive: false });
-    pad.addEventListener("touchmove", blockTouch, { passive: false });
-    pad.addEventListener("pointerdown", async (ev) => {
-      ev.preventDefault();
-      pad.setPointerCapture(ev.pointerId);
+
+    const startPadGesture = (ev) => {
+      engine.unlockAudioSync();
+      if (ambientPadHeld) {
+        if (ev.pointerId != null && ambientPadPointerId == null) {
+          ambientPadPointerId = ev.pointerId;
+          try { pad.setPointerCapture(ev.pointerId); } catch (e) {}
+        }
+        return;
+      }
+      ambientPadHeld = true;
+      if (ev.pointerId != null) {
+        ambientPadPointerId = ev.pointerId;
+        try { pad.setPointerCapture(ev.pointerId); } catch (e) {}
+      }
       const pt = ambientPadPoint(ev);
-      await engine.beginAmbientDrag(pt.x, pt.y);
+      engine.beginAmbientDrag(pt.x, pt.y);
       drawAmbientPad();
-    });
-    pad.addEventListener("pointermove", (ev) => {
-      if (!pad.hasPointerCapture(ev.pointerId) && !(engine.ambient.holdTone && engine.ambientDragging)) return;
-      if (!pad.hasPointerCapture(ev.pointerId)) return;
+    };
+
+    const movePadGesture = (ev) => {
+      if (!ambientPadHeld) return;
+      if (ambientPadPointerId != null && ev.pointerId != null && ev.pointerId !== ambientPadPointerId) return;
       const pt = ambientPadPoint(ev);
       engine.moveAmbientDrag(pt.x, pt.y);
       drawAmbientPad();
-    });
-    const end = (ev) => {
-      if (pad.hasPointerCapture && ev.pointerId != null && pad.hasPointerCapture(ev.pointerId)) {
-        try { pad.releasePointerCapture(ev.pointerId); } catch (e) {}
+    };
+
+    const endPadGesture = (ev) => {
+      if (!ambientPadHeld) return;
+      if (ambientPadPointerId != null && ev && ev.pointerId != null && ev.pointerId !== ambientPadPointerId) return;
+      if (pad.hasPointerCapture && ambientPadPointerId != null && pad.hasPointerCapture(ambientPadPointerId)) {
+        try { pad.releasePointerCapture(ambientPadPointerId); } catch (e) {}
       }
+      ambientPadHeld = false;
+      ambientPadPointerId = null;
       engine.endAmbientDrag();
       drawAmbientPad();
     };
-    pad.addEventListener("pointerup", end);
-    pad.addEventListener("pointercancel", end);
+
+    pad.addEventListener("touchstart", (ev) => {
+      engine.unlockAudioSync();
+      ev.preventDefault();
+      startPadGesture(ev);
+    }, { passive: false });
+    pad.addEventListener("touchmove", (ev) => {
+      ev.preventDefault();
+      movePadGesture(ev);
+    }, { passive: false });
+    pad.addEventListener("touchend", (ev) => {
+      ev.preventDefault();
+      endPadGesture(ev);
+    }, { passive: false });
+    pad.addEventListener("touchcancel", (ev) => {
+      ev.preventDefault();
+      endPadGesture(ev);
+    }, { passive: false });
+    pad.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      engine.unlockAudioSync();
+      startPadGesture(ev);
+    });
+    pad.addEventListener("pointermove", (ev) => {
+      movePadGesture(ev);
+    });
+    pad.addEventListener("pointerup", endPadGesture);
+    pad.addEventListener("pointercancel", endPadGesture);
   }
 
   els.ambientRoot.addEventListener("change", () => {
@@ -1828,6 +1892,16 @@
       renderAmbientPad();
     });
   });
+  if (els.btnAmbientFixSound) {
+    els.btnAmbientFixSound.addEventListener("click", () => {
+      engine.unlockAudioSync();
+      engine.fixActiveWavePadSound();
+      renderChannels();
+      syncMasterControls();
+      updateAmbientChrome();
+      drawAmbientPad();
+    });
+  }
   window.addEventListener("resize", () => drawAmbientPad());
 
   function setMixdownDuration(mode) {
@@ -1984,6 +2058,16 @@
     },
     renderAmbientPad,
     renderChannels,
+    updateAmbientChrome,
+    unlockAudioSync: () => engine.unlockAudioSync(),
+    activeWavePadSilence: () => engine.activeWavePadSilence(),
+    fixActiveWavePadSound: () => {
+      const ok = engine.fixActiveWavePadSound();
+      renderChannels();
+      syncMasterControls();
+      updateAmbientChrome();
+      return ok;
+    },
     ambientTone: () => engine.ambientToneFromXY(engine.ambient.x, engine.ambient.y),
     selectAmbientSlot: (i) => {
       engine.selectAmbientSlot(i);

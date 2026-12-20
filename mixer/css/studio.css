@@ -858,6 +858,38 @@ input[type="range"]::-moz-range-thumb {
 
 .ambient-progress { margin-top: 10px; }
 
+.ambient-silence-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 2px solid #e06a5c;
+  background: linear-gradient(180deg, #5a2a26, #3a1c19);
+  color: #ffe8e4;
+  box-shadow: 0 0 18px rgba(224, 106, 92, 0.28);
+}
+
+.ambient-silence-banner[hidden] {
+  display: none !important;
+}
+
+.ambient-silence-banner p {
+  margin: 0;
+  flex: 1 1 180px;
+  font-weight: 800;
+  line-height: 1.35;
+  font-size: 16px;
+}
+
+.ambient-silence-banner .btn {
+  flex: 0 0 auto;
+  min-height: 48px;
+  font-size: 16px;
+}
+
 .ambient-voice-row {
   display: flex;
   flex-wrap: wrap;

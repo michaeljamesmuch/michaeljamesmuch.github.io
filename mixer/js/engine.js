@@ -2454,6 +2454,35 @@
     return copy;
   }
 
+  function setPlaybackAudioSession() {
+    try {
+      if (typeof navigator !== "undefined" && navigator.audioSession) {
+        navigator.audioSession.type = "playback";
+      }
+    } catch (e) {}
+  }
+
+  let audioUnlockEngine = null;
+  let audioUnlockBound = false;
+
+  function kickAudioUnlock() {
+    if (!audioUnlockEngine) return;
+    try {
+      audioUnlockEngine.unlockAudioSync();
+    } catch (e) {}
+  }
+
+  function bindGlobalAudioUnlock(engine) {
+    audioUnlockEngine = engine;
+    if (audioUnlockBound || typeof window === "undefined") return;
+    audioUnlockBound = true;
+    window.addEventListener("touchstart", kickAudioUnlock, { passive: true });
+    window.addEventListener("pointerdown", kickAudioUnlock, { passive: true });
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") kickAudioUnlock();
+    });
+  }
+
   class MixerEngine {
     constructor() {
       this.ctx = null;
@@ -2512,6 +2541,8 @@
       this.masterLevel = 0;
       this.onTick = null;
       this.customCount = 0;
+      this.ambientDragTokens = [0, 0, 0, 0];
+      this.bindAudioUnlockListeners();
     }
 
     slotRuntime(index) {
@@ -2995,14 +3026,46 @@
       return true;
     }
 
-    async ensureContext() {
+    bindAudioUnlockListeners() {
+      bindGlobalAudioUnlock(this);
+    }
+
+    playSilentUnlockPulse() {
+      if (!this.ctx) return;
+      try {
+        const buffer = this.ctx.createBuffer(1, 1, this.ctx.sampleRate || 22050);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buffer;
+        src.connect(this.ctx.destination);
+        src.start(0);
+      } catch (e) {}
+    }
+
+    unlockAudioSync() {
+      setPlaybackAudioSession();
       if (!this.ctx) {
         const Ctx = window.AudioContext || window.webkitAudioContext;
         this.ctx = new Ctx();
         this.noise = makeNoise(this.ctx);
         this.buildLiveGraph();
       }
-      if (this.ctx.state === "suspended") await this.ctx.resume();
+      if (this.ctx.state !== "running") {
+        try {
+          this.ctx.resume();
+        } catch (e) {}
+      }
+      this.playSilentUnlockPulse();
+      this.meterLoop();
+      return this.ctx;
+    }
+
+    async ensureContext() {
+      this.unlockAudioSync();
+      if (this.ctx && this.ctx.state !== "running") {
+        try {
+          await this.ctx.resume();
+        } catch (e) {}
+      }
       this.meterLoop();
     }
 
@@ -3786,14 +3849,30 @@
       }
     }
 
+    slotWantsVoice(slotIndex) {
+      const i = slotIndex == null ? this.activeAmbientSlot : slotIndex;
+      const state = this.ambientSlots[i];
+      const runtime = this.slotRuntime(i);
+      if (!state || !runtime) return false;
+      return !!(runtime.dragging || runtime.recording || state.holdTone || runtime.looping || (this.playing && state.curve && state.curve.length));
+    }
+
     async startAmbientVoice(slotIndex) {
       const i = slotIndex == null ? this.activeAmbientSlot : slotIndex;
-      await this.ensureContext();
+      const runtime = this.slotRuntime(i);
+      const token = this.ambientDragTokens[i] || 0;
+      this.unlockAudioSync();
+      if (!this.ctx) await this.ensureContext();
+      else if (this.ctx.state !== "running") {
+        try {
+          this.ctx.resume();
+        } catch (e) {}
+      }
+      if ((this.ambientDragTokens[i] || 0) !== token) return;
       const trackId = Ambient.waveTrackId(i);
       const nodes = this.graph && this.graph.tracks[trackId];
       if (!nodes) return;
       const state = this.ambientSlots[i];
-      const runtime = this.slotRuntime(i);
       if (runtime.nodes && runtime.nodes.voiceId !== state.voice) {
         this.stopAmbientVoice(true, i);
       }
@@ -3855,8 +3934,15 @@
     }
 
     async beginAmbientDrag(x, y) {
+      const i = this.activeAmbientSlot;
       this.ambientDragging = true;
+      const token = this.ambientDragTokens[i] || 0;
+      this.unlockAudioSync();
       await this.startAmbientVoice();
+      if ((this.ambientDragTokens[i] || 0) !== token || (!this.ambientDragging && !this.ambient.holdTone)) {
+        if (!this.slotWantsVoice(i)) this.stopAmbientVoice(false, i);
+        return;
+      }
       this.applyAmbientXY(x, y, true);
     }
 
@@ -3867,11 +3953,60 @@
     }
 
     endAmbientDrag() {
+      const i = this.activeAmbientSlot;
       this.ambientDragging = false;
       if (this.ambientRecording) return;
       if (this.ambient.holdTone) return;
       if (this.playing && this.ambientLooping && this.ambient.curve.length) return;
+      this.ambientDragTokens[i] = (this.ambientDragTokens[i] || 0) + 1;
       this.stopAmbientVoice(false);
+    }
+
+    activeWavePadSilence() {
+      const slot = this.activeAmbientSlot;
+      const track = this.ambientSlotTrack(slot);
+      const label = "Wave " + (slot + 1);
+      if (!track) return null;
+      const reasons = [];
+      if (track.mute) {
+        reasons.push({ kind: "mute", message: label + " is muted on the Mixing desk" });
+      }
+      if (this.anySolo() && !track.solo) {
+        reasons.push({ kind: "solo", message: "Another track is Soloed — " + label + " can't be heard" });
+      }
+      if (track.volume <= 0.001) {
+        reasons.push({ kind: "volume", message: label + " fader is at 0% on the Mixing desk" });
+      }
+      if (this.masterVolume <= 0.001) {
+        reasons.push({ kind: "master", message: "Master Volume is at 0%" });
+      }
+      if (!reasons.length) return null;
+      return {
+        slot,
+        trackId: track.id,
+        reasons,
+        message: reasons.map((reason) => reason.message).join(". "),
+      };
+    }
+
+    fixActiveWavePadSound() {
+      const info = this.activeWavePadSilence();
+      if (!info) return false;
+      const track = this.ambientSlotTrack(this.activeAmbientSlot);
+      if (!track) return false;
+      if (track.mute) track.mute = false;
+      if (this.anySolo() && !track.solo) {
+        this.tracks.forEach((item) => {
+          item.solo = false;
+        });
+      }
+      if (track.volume <= 0.001) track.volume = 0.78;
+      if (this.masterVolume <= 0.001) this.masterVolume = 0.85;
+      this.applyMix();
+      if (this.slotWantsVoice(this.activeAmbientSlot) || this.ambientDragging || this.ambient.holdTone) {
+        this.startAmbientVoice();
+      }
+      return true;
     }
 
     async startAmbientRecord() {

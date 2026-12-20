@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>iOS audio unlock unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/patterns.js"></script>
+  <script src="../js/ambient.js"></script>
+  <script src="../js/mixdown.js"></script>
+  <script src="../js/engine.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function mockContextState(ctx, initial) {
+      let current = initial;
+      Object.defineProperty(ctx, "state", {
+        configurable: true,
+        get() { return current; },
+      });
+      const originalResume = ctx.resume.bind(ctx);
+      let resumeCalls = 0;
+      ctx.resume = function () {
+        resumeCalls += 1;
+        current = "running";
+        return originalResume().catch(() => {});
+      };
+      return {
+        resumeCalls: () => resumeCalls,
+        setState: (next) => { current = next; },
+      };
+    }
+
+    async function finish() {
+      const engine = new MixerEngine();
+      assert("engine exposes unlockAudioSync", typeof engine.unlockAudioSync === "function", typeof engine.unlockAudioSync);
+      assert("engine exposes activeWavePadSilence", typeof engine.activeWavePadSilence === "function", "");
+      assert("engine exposes fixActiveWavePadSound", typeof engine.fixActiveWavePadSound === "function", "");
+
+      const session = { type: "auto" };
+      try {
+        Object.defineProperty(navigator, "audioSession", {
+          configurable: true,
+          get() { return session; },
+        });
+      } catch (e) {
+        navigator.audioSession = session;
+      }
+
+      engine.unlockAudioSync();
+      assert("unlockAudioSync creates an AudioContext", !!engine.ctx, String(engine.ctx && engine.ctx.state));
+      assert("unlockAudioSync builds the live graph", !!(engine.graph && engine.graph.master), "");
+      assert("unlockAudioSync sets navigator.audioSession.type to playback", session.type === "playback", session.type);
+
+      const interrupted = mockContextState(engine.ctx, "interrupted");
+      engine.unlockAudioSync();
+      assert("unlockAudioSync resumes an interrupted AudioContext", interrupted.resumeCalls() >= 1 && engine.ctx.state === "running", JSON.stringify({ calls: interrupted.resumeCalls(), state: engine.ctx.state }));
+
+      interrupted.setState("suspended");
+      engine.unlockAudioSync();
+      assert("unlockAudioSync resumes a suspended AudioContext", interrupted.resumeCalls() >= 2 && engine.ctx.state === "running", JSON.stringify({ calls: interrupted.resumeCalls(), state: engine.ctx.state }));
+
+      interrupted.setState("interrupted");
+      await engine.ensureContext();
+      assert("ensureContext resumes an interrupted AudioContext", engine.ctx.state === "running" && interrupted.resumeCalls() >= 3, JSON.stringify({ calls: interrupted.resumeCalls(), state: engine.ctx.state }));
+
+      interrupted.setState("suspended");
+      await engine.ensureContext();
+      assert("ensureContext still resumes a suspended AudioContext", engine.ctx.state === "running", engine.ctx.state);
+
+      engine.blankMix();
+      engine.selectAmbientSlot(0);
+      engine.tracks.find((t) => t.id === "ambientWave").mute = false;
+      engine.tracks.find((t) => t.id === "ambientWave").solo = false;
+      engine.tracks.find((t) => t.id === "ambientWave").volume = 0.78;
+      engine.tracks.forEach((t) => { t.solo = false; t.mute = t.id === "ambientWave" ? false : t.mute; });
+      engine.masterVolume = 0.85;
+      assert("audible Wave 1 reports no silence warning", engine.activeWavePadSilence() == null, JSON.stringify(engine.activeWavePadSilence()));
+
+      engine.tracks.find((t) => t.id === "ambientWave").mute = true;
+      const muted = engine.activeWavePadSilence();
+      assert("muted Wave 1 warns that it is muted on the Mixing desk", muted && muted.message.indexOf("Wave 1 is muted on the Mixing desk") >= 0, JSON.stringify(muted));
+      engine.fixActiveWavePadSound();
+      assert("Fix Sound unmutes Wave 1", engine.tracks.find((t) => t.id === "ambientWave").mute === false && engine.activeWavePadSilence() == null, JSON.stringify(engine.activeWavePadSilence()));
+
+      engine.tracks.find((t) => t.id === "drums").solo = true;
+      const soloed = engine.activeWavePadSilence();
+      assert("soloed drums warn that Wave 1 cannot be heard", soloed && soloed.message.indexOf("Another track is Soloed — Wave 1 can't be heard") >= 0, JSON.stringify(soloed));
+      engine.fixActiveWavePadSound();
+      assert("Fix Sound clears the blocking solo", engine.tracks.find((t) => t.id === "drums").solo === false && engine.activeWavePadSilence() == null, JSON.stringify({ drums: engine.tracks.find((t) => t.id === "drums").solo, silence: engine.activeWavePadSilence() }));
+
+      engine.tracks.find((t) => t.id === "ambientWave").volume = 0;
+      const silentFader = engine.activeWavePadSilence();
+      assert("Wave 1 fader at 0% warns that the slot cannot be heard", silentFader && silentFader.message.indexOf("Wave 1 fader is at 0%") >= 0, JSON.stringify(silentFader));
+      engine.masterVolume = 0;
+      const silentMaster = engine.activeWavePadSilence();
+      assert("Master Volume at 0% is included in the pad warning", silentMaster && silentMaster.message.indexOf("Master Volume is at 0%") >= 0, JSON.stringify(silentMaster));
+      engine.fixActiveWavePadSound();
+      assert("Fix Sound restores Wave 1 fader and Master Volume", engine.tracks.find((t) => t.id === "ambientWave").volume > 0.5 && engine.masterVolume > 0.5 && engine.activeWavePadSilence() == null, JSON.stringify({ volume: engine.tracks.find((t) => t.id === "ambientWave").volume, master: engine.masterVolume }));
+
+      engine.selectAmbientSlot(1);
+      engine.tracks.find((t) => t.id === "ambientWave2").mute = true;
+      const wave2 = engine.activeWavePadSilence();
+      assert("muted Wave 2 warning names Wave 2", wave2 && wave2.message.indexOf("Wave 2 is muted on the Mixing desk") >= 0, JSON.stringify(wave2));
+      engine.fixActiveWavePadSound();
+      engine.selectAmbientSlot(0);
+
+      engine.ambient.holdTone = false;
+      engine.unlockAudioSync();
+      await engine.beginAmbientDrag(0.42, 0.61);
+      assert("beginAmbientDrag starts a live Ambient Wave voice", !!engine.slotRuntime(0).nodes, String(!!engine.slotRuntime(0).nodes));
+      engine.endAmbientDrag();
+      await sleep(30);
+      assert("ending a pad drag stops the voice when Hold Tone is off", !engine.ambientDragging && !engine.slotRuntime(0).nodes, JSON.stringify({ dragging: engine.ambientDragging, nodes: !!engine.slotRuntime(0).nodes }));
+
+      const originalStart = engine.startAmbientVoice.bind(engine);
+      engine.startAmbientVoice = function (slotIndex) {
+        return sleep(70).then(() => originalStart(slotIndex));
+      };
+      const pending = engine.beginAmbientDrag(0.5, 0.5);
+      engine.endAmbientDrag();
+      await pending;
+      await sleep(40);
+      assert("quick-tap race does not leave a voice stuck playing", !engine.ambientDragging && !engine.slotRuntime(0).nodes, JSON.stringify({ dragging: engine.ambientDragging, nodes: !!engine.slotRuntime(0).nodes }));
+
+      engine.ambient.holdTone = true;
+      const held = engine.beginAmbientDrag(0.55, 0.48);
+      engine.endAmbientDrag();
+      await held;
+      await sleep(90);
+      assert("Hold Tone keeps the wave humming after a quick tap", !!engine.slotRuntime(0).nodes, JSON.stringify({ hold: engine.ambient.holdTone, nodes: !!engine.slotRuntime(0).nodes }));
+      engine.ambient.holdTone = false;
+      engine.stopAmbientVoice(true);
+      engine.startAmbientVoice = originalStart;
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async iOS unlock tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>
