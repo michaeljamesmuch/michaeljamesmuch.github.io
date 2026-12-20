@@ -1,20 +1,38 @@
 /* Ambient Wave Pad helpers: pitch/filter mapping, curve sampling, mix state. */
 (function (global) {
   const AMBIENT_VOICES = [
-    { id: "organ", name: "Warm Organ" },
-    { id: "analog", name: "Analog Synth" },
-    { id: "pad", name: "Lush Pad" },
-    { id: "strings", name: "Ambient Strings" },
-    { id: "choir", name: "Space Choir" },
-    { id: "goa", name: "Goa Trance" },
-    { id: "trio", name: "Harmonizing Trio" },
-    { id: "smallChoir", name: "Small Choir" },
-    { id: "largeChoir", name: "Large Choir" },
-    { id: "wind", name: "Wind in Leaves" },
-    { id: "ocean", name: "Ocean Waves" },
+    { id: "organ", name: "Warm Organ", group: "pads" },
+    { id: "analog", name: "Analog Synth", group: "pads" },
+    { id: "pad", name: "Lush Pad", group: "pads" },
+    { id: "strings", name: "Ambient Strings", group: "pads" },
+    { id: "choir", name: "Space Choir", group: "pads" },
+    { id: "goa", name: "Goa Trance", group: "edm" },
+    { id: "house-trance", name: "House Trance", group: "edm" },
+    { id: "progressive-edm", name: "Progressive EDM", group: "edm" },
+    { id: "deep-house", name: "Deep House", group: "edm" },
+    { id: "electro-edm", name: "Electro EDM", group: "edm" },
+    { id: "future-bass", name: "Future Bass", group: "edm" },
+    { id: "trio", name: "Harmonizing Trio", group: "choir" },
+    { id: "smallChoir", name: "Small Choir", group: "choir" },
+    { id: "largeChoir", name: "Large Choir", group: "choir" },
+    { id: "wind", name: "Wind in Leaves", group: "nature" },
+    { id: "ocean", name: "Ocean Waves", group: "nature" },
+  ];
+  const AMBIENT_VOICE_GROUPS = [
+    { id: "pads", name: "Pads" },
+    { id: "edm", name: "Trance & EDM" },
+    { id: "choir", name: "Human Choir" },
+    { id: "nature", name: "Nature" },
   ];
   const VOCAL_CHOIR_IDS = ["trio", "smallChoir", "largeChoir"];
+  const EDM_VOICE_IDS = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass"];
   const NATURE_VOICE_IDS = ["wind", "ocean"];
+  const VOWEL_WAYPOINTS = [
+    { id: "oo", ipa: "u", f: [300, 870, 2240, 3250, 3700], bw: [68, 88, 138, 178, 220] },
+    { id: "oh", ipa: "o", f: [450, 800, 2830, 3500, 3950], bw: [74, 94, 148, 188, 228] },
+    { id: "ah", ipa: "ɑ", f: [730, 1090, 2440, 3400, 4100], bw: [88, 108, 158, 198, 238] },
+    { id: "eh", ipa: "ɛ", f: [530, 1840, 2480, 3500, 4200], bw: [80, 118, 154, 194, 234] },
+  ];
   const AMBIENT_VOICE_IDS = AMBIENT_VOICES.map((v) => v.id);
   const AMBIENT_RANGES = [
     { id: "fifth", name: "±5 semitones" },
@@ -224,6 +242,10 @@
     return NATURE_VOICE_IDS.indexOf(voice) >= 0;
   }
 
+  function isEdmVoice(voice) {
+    return EDM_VOICE_IDS.indexOf(voice) >= 0;
+  }
+
   function natureTone(x, y, voice) {
     const xx = clamp(x, 0, 1);
     const yy = clamp(y, 0, 1);
@@ -268,19 +290,135 @@
     return 3;
   }
 
+  function nearestScaleInterval(scale, target, fallback) {
+    const classes = scalePitchClasses(scale);
+    const rootMidi = scale && Number.isFinite(Number(scale.root)) ? Number(scale.root) : 60;
+    const rootPc = ((Math.round(rootMidi) % 12) + 12) % 12;
+    const want = ((Math.round(target) % 12) + 12) % 12;
+    if (classes.indexOf((rootPc + want) % 12) >= 0) return want;
+    let best = fallback;
+    let bestDist = 99;
+    classes.forEach((pc) => {
+      const interval = (pc - rootPc + 12) % 12;
+      const dist = Math.min(Math.abs(interval - want), 12 - Math.abs(interval - want));
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = interval;
+      }
+    });
+    return bestDist <= 1 && best !== 0 ? best : fallback;
+  }
+
+  function scaleChordSemitones(scale) {
+    const third = choirThirdSemitones(scale);
+    const fifth = nearestScaleInterval(scale, 7, 7);
+    const seventhTarget = third === 4 ? 11 : 10;
+    const seventh = nearestScaleInterval(scale, seventhTarget, seventhTarget);
+    return { third: third, fifth: fifth, seventh: seventh };
+  }
+
+  function scaleChordRatios(scale) {
+    const chord = scaleChordSemitones(scale);
+    return {
+      third: Math.pow(2, chord.third / 12),
+      fifth: Math.pow(2, chord.fifth / 12),
+      seventh: Math.pow(2, chord.seventh / 12),
+    };
+  }
+
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+
   function vowelFormants(x) {
     const t = clamp(Number(x) || 0, 0, 1);
-    const lerp = (a, b) => a + (b - a) * t;
+    const last = VOWEL_WAYPOINTS.length - 1;
+    const scaled = t * last;
+    const i = Math.min(last - 1, Math.floor(scaled));
+    const u = scaled - i;
+    const a = VOWEL_WAYPOINTS[i];
+    const b = VOWEL_WAYPOINTS[i + 1];
+    const freqs = [];
+    const qs = [];
+    for (let n = 0; n < 5; n++) {
+      const f = lerp(a.f[n], b.f[n], u);
+      const bw = lerp(a.bw[n], b.bw[n], u);
+      freqs.push(f);
+      qs.push(clamp(f / Math.max(40, bw), 3.2, 9.4));
+    }
+    const nearest = VOWEL_WAYPOINTS[Math.round(scaled)];
     return {
-      f1: lerp(310, 740),
-      f2: lerp(860, 1120),
-      f3: lerp(2240, 2480),
-      q1: lerp(8.4, 5.6),
-      q2: lerp(9.2, 6.4),
-      q3: lerp(7.1, 5.2),
+      f1: freqs[0],
+      f2: freqs[1],
+      f3: freqs[2],
+      f4: freqs[3],
+      f5: freqs[4],
+      q1: qs[0],
+      q2: qs[1],
+      q3: qs[2],
+      q4: qs[3],
+      q5: qs[4],
+      singerHz: 2900,
+      singerGain: 1.18 + t * 0.22,
       morph: Math.round(t * 100),
-      vowel: t < 0.34 ? "ooh" : t > 0.66 ? "ahh" : "oh",
+      vowel: nearest.id,
+      ipa: nearest.ipa,
     };
+  }
+
+  function formantScaleForHarm(harm) {
+    const h = Number(harm) || 1;
+    if (h <= 0.55) return 0.9;
+    if (h <= 1.05) return 0.97;
+    if (h <= 1.6) return 1.07;
+    return 1.15;
+  }
+
+  function glottalPulseHarmonics(count) {
+    const nHarm = Math.max(8, Math.min(64, Number(count) || 48));
+    const N = 2048;
+    const flow = new Float64Array(N);
+    const tp = 0.4;
+    const tn = 0.16;
+    for (let i = 0; i < N; i++) {
+      const t = i / N;
+      if (t < tp) flow[i] = 0.5 * (1 - Math.cos(Math.PI * t / tp));
+      else if (t < tp + tn) flow[i] = Math.cos((Math.PI * (t - tp)) / (2 * tn));
+      else flow[i] = 0;
+    }
+    const deriv = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      deriv[i] = flow[i] - flow[(i - 1 + N) % N];
+    }
+    const real = new Float32Array(nHarm + 1);
+    const imag = new Float32Array(nHarm + 1);
+    for (let k = 1; k <= nHarm; k++) {
+      let re = 0;
+      let im = 0;
+      for (let n = 0; n < N; n++) {
+        const ang = (2 * Math.PI * k * n) / N;
+        re += deriv[n] * Math.cos(ang);
+        im -= deriv[n] * Math.sin(ang);
+      }
+      const taper = k <= 18 ? 1 : Math.pow(18 / k, 1.15);
+      real[k] = (re / N) * taper;
+      imag[k] = (im / N) * taper;
+    }
+    let peak = 0;
+    for (let k = 1; k <= nHarm; k++) {
+      peak = Math.max(peak, Math.hypot(real[k], imag[k]));
+    }
+    const norm = peak > 0 ? 1 / peak : 1;
+    for (let k = 1; k <= nHarm; k++) {
+      real[k] *= norm;
+      imag[k] *= norm;
+    }
+    return { real: real, imag: imag };
+  }
+
+  function harmonicMagnitude(harmonics, n) {
+    if (!harmonics || !harmonics.real || n < 1 || n >= harmonics.real.length) return 0;
+    return Math.hypot(harmonics.real[n], harmonics.imag[n]);
   }
 
   function xToFilter(x, y, voice) {
@@ -289,14 +427,43 @@
     const goa = voice === "goa";
     const vocal = isVocalChoirVoice(voice);
     const nature = isNatureVoice(voice);
-    const minCut = goa ? 160 : vocal ? 780 : nature ? 420 : 210;
-    const maxCut = goa ? 4800 : vocal ? 5600 : nature ? 7800 : 6200;
+    let minCut = goa ? 160 : vocal ? 780 : nature ? 420 : 210;
+    let maxCut = goa ? 4800 : vocal ? 5600 : nature ? 7800 : 6200;
+    let qBase = goa ? 1.4 : vocal || nature ? 0.62 : 0.72;
+    let qSpan = goa ? 16 : vocal || nature ? 3.2 : 7.4;
+    if (voice === "house-trance") {
+      minCut = 180;
+      maxCut = 5400;
+      qBase = 1.15;
+      qSpan = 9.5;
+    } else if (voice === "progressive-edm") {
+      minCut = 220;
+      maxCut = 7200;
+      qBase = 0.85;
+      qSpan = 6.4;
+    } else if (voice === "deep-house") {
+      minCut = 240;
+      maxCut = 2800;
+      qBase = 0.55;
+      qSpan = 2.4;
+    } else if (voice === "electro-edm") {
+      minCut = 340;
+      maxCut = 1680;
+      qBase = 2.1;
+      qSpan = 6.2;
+    } else if (voice === "future-bass") {
+      minCut = 160;
+      maxCut = 8200;
+      qBase = 0.85;
+      qSpan = 6.6;
+    }
     const cutoff = minCut * Math.pow(maxCut / minCut, xx) * (1 + yy * 0.18);
-    const q = (goa ? 1.4 : vocal || nature ? 0.62 : 0.72) + xx * (goa ? 16 : vocal || nature ? 3.2 : 7.4);
+    const q = qBase + xx * qSpan;
     return {
       cutoff: clamp(cutoff, 80, 9000),
       q: clamp(q, 0.5, 18),
       shimmer: Math.round(xx * 100),
+      wobble: voice === "future-bass" ? 0.08 + xx * 0.86 : 0,
     };
   }
 
@@ -359,8 +526,11 @@
   global.StudioAmbient = {
     AMBIENT_VOICES,
     AMBIENT_VOICE_IDS,
+    AMBIENT_VOICE_GROUPS,
     VOCAL_CHOIR_IDS,
+    EDM_VOICE_IDS,
     NATURE_VOICE_IDS,
+    VOWEL_WAYPOINTS,
     AMBIENT_RANGES,
     AMBIENT_RANGE_IDS,
     AMBIENT_LOOP_BARS,
@@ -392,9 +562,15 @@
     xToFilter,
     isVocalChoirVoice,
     isNatureVoice,
+    isEdmVoice,
     natureTone,
     choirThirdSemitones,
+    scaleChordSemitones,
+    scaleChordRatios,
     vowelFormants,
+    formantScaleForHarm,
+    glottalPulseHarmonics,
+    harmonicMagnitude,
     loopDurationSec,
     sampleCurve,
     closeCurveLoop,

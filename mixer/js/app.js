@@ -17,6 +17,7 @@
   } = window.StudioPatterns;
   const {
     AMBIENT_VOICES,
+    AMBIENT_VOICE_GROUPS,
     AMBIENT_RANGES,
     WAVE_SLOT_COUNT,
     rootChoices,
@@ -1624,18 +1625,28 @@
   function renderAmbientPad() {
     if (!els.ambientVoiceRow) return;
     els.ambientVoiceRow.innerHTML = "";
-    AMBIENT_VOICES.forEach((voice) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "btn toggle" + (engine.ambient.voice === voice.id ? " on" : "");
-      btn.textContent = voice.name;
-      btn.setAttribute("data-ambient-voice", voice.id);
-      btn.addEventListener("click", () => {
-        engine.setAmbientVoice(voice.id);
-        renderAmbientPad();
-        renderChannels();
+    (AMBIENT_VOICE_GROUPS || [{ id: "", name: "" }]).forEach((group) => {
+      const voices = AMBIENT_VOICES.filter((voice) => !group.id || voice.group === group.id);
+      if (!voices.length) return;
+      if (group.name) {
+        const label = document.createElement("div");
+        label.className = "ambient-voice-group";
+        label.textContent = group.name;
+        els.ambientVoiceRow.appendChild(label);
+      }
+      voices.forEach((voice) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "btn toggle" + (engine.ambient.voice === voice.id ? " on" : "");
+        btn.textContent = voice.name;
+        btn.setAttribute("data-ambient-voice", voice.id);
+        btn.addEventListener("click", () => {
+          engine.setAmbientVoice(voice.id);
+          renderAmbientPad();
+          renderChannels();
+        });
+        els.ambientVoiceRow.appendChild(btn);
       });
-      els.ambientVoiceRow.appendChild(btn);
     });
     if (!els.ambientRoot.options.length) {
       rootChoices().forEach((note) => {

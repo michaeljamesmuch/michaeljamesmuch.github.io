@@ -22,6 +22,11 @@
     assert("default root is C3", defaults.rootMidi === 48, String(defaults.rootMidi));
     assert("trance pulse starts off", defaults.trancePulse === false, String(defaults.trancePulse));
     assert("Goa Trance is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("goa") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("House Trance is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("house-trance") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Progressive EDM is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("progressive-edm") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Deep House is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("deep-house") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Electro EDM is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("electro-edm") >= 0, A.AMBIENT_VOICE_IDS.join(","));
+    assert("Future Bass is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("future-bass") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("Space Choir is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("choir") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("Harmonizing Trio is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("trio") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("Small Choir is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("smallChoir") >= 0, A.AMBIENT_VOICE_IDS.join(","));
@@ -29,6 +34,8 @@
     assert("Wind in Leaves is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("wind") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("Ocean Waves is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("ocean") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("existing six voices stay in the selector", ["organ", "analog", "pad", "strings", "choir", "goa"].every((id) => A.AMBIENT_VOICE_IDS.indexOf(id) >= 0), A.AMBIENT_VOICE_IDS.join(","));
+    assert("EDM voices sit beside Goa Trance", A.AMBIENT_VOICE_IDS.indexOf("house-trance") === A.AMBIENT_VOICE_IDS.indexOf("goa") + 1, A.AMBIENT_VOICE_IDS.join(","));
+    assert("voice groups keep Trance and EDM together", A.AMBIENT_VOICES.filter((v) => v.group === "edm").map((v) => v.id).join(",") === "goa,house-trance,progressive-edm,deep-house,electro-edm,future-bass", A.AMBIENT_VOICES.map((v) => v.id + ":" + v.group).join(","));
 
     const mid = A.yToMidi(0.5, 48, "octave");
     assert("center of ±1 octave is the root", Math.abs(mid - 48) < 0.001, String(mid));
@@ -42,6 +49,15 @@
     assert("dragging right raises shimmer", bright.shimmer === 100 && dark.shimmer === 0, dark.shimmer + "," + bright.shimmer);
     const goa = A.xToFilter(1, 0.5, "goa");
     assert("Goa Trance resonance sings harder than Analog Synth", goa.q > bright.q, goa.q + " vs " + bright.q);
+    const houseDark = A.xToFilter(0, 0.5, "house-trance");
+    const houseBright = A.xToFilter(1, 0.5, "house-trance");
+    assert("House Trance opens a resonant filter to the right", houseBright.cutoff > houseDark.cutoff * 4 && houseBright.q > houseDark.q, JSON.stringify({ houseDark, houseBright }));
+    const deepDark = A.xToFilter(0, 0.5, "deep-house");
+    const deepBright = A.xToFilter(1, 0.5, "deep-house");
+    assert("Deep House filter stays warmer than Progressive EDM", deepBright.cutoff < A.xToFilter(1, 0.5, "progressive-edm").cutoff && deepBright.cutoff > deepDark.cutoff, JSON.stringify({ deepDark, deepBright }));
+    const futureLeft = A.xToFilter(0.1, 0.5, "future-bass");
+    const futureRight = A.xToFilter(0.95, 0.5, "future-bass");
+    assert("Future Bass wobble depth grows as you drag right", futureRight.wobble > futureLeft.wobble + 0.4, futureLeft.wobble + " -> " + futureRight.wobble);
 
     const curve = [
       { t: 0, x: 0.1, y: 0.2 },
@@ -57,6 +73,10 @@
     assert("saved choir + pulse restore", older.voice === "choir" && older.trancePulse === true && older.curve.length === 1, JSON.stringify(older));
     const trioSaved = A.restoreAmbientState({ voice: "trio", curve: [{ t: 0, x: 0.4, y: 0.6 }] });
     assert("saved Harmonizing Trio restores", trioSaved.voice === "trio" && trioSaved.curve.length === 1, JSON.stringify(trioSaved));
+    const houseSaved = A.restoreAmbientState({ voice: "house-trance", trancePulse: true, curve: [{ t: 0, x: 0.3, y: 0.4 }] });
+    assert("saved House Trance restores", houseSaved.voice === "house-trance" && houseSaved.trancePulse && houseSaved.curve.length === 1, JSON.stringify(houseSaved));
+    const futureSaved = A.restoreAmbientState({ voice: "future-bass", holdTone: true });
+    assert("saved Future Bass restores", futureSaved.voice === "future-bass" && futureSaved.holdTone, JSON.stringify(futureSaved));
     const oceanSaved = A.restoreAmbientState({ voice: "ocean", holdTone: true, curve: [{ t: 0, x: 0.2, y: 0.1 }, { t: 4, x: 0.8, y: 0.9 }] });
     assert("saved Ocean Waves restore hold and swell curve", oceanSaved.voice === "ocean" && oceanSaved.holdTone && oceanSaved.curve.length === 2, JSON.stringify(oceanSaved));
     const unknown = A.restoreAmbientState({ voice: "not-a-voice" });
@@ -66,9 +86,27 @@
     assert("C Major uses a major third", A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMajor) === 4, String(A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.cMajor)));
     assert("D Dorian uses a minor third", A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.dDorian) === 3, String(A.choirThirdSemitones(StudioPatterns.SEQ_SCALES.dDorian)));
 
-    const ooh = A.vowelFormants(0);
-    const ahh = A.vowelFormants(1);
-    assert("dragging right morphs ooh toward ahh", ahh.f1 > ooh.f1 + 300 && ahh.f2 > ooh.f2 && ooh.vowel === "ooh" && ahh.vowel === "ahh", JSON.stringify({ ooh, ahh }));
+    const oo = A.vowelFormants(0);
+    const oh = A.vowelFormants(1 / 3);
+    const ah = A.vowelFormants(2 / 3);
+    const eh = A.vowelFormants(1);
+    assert("dragging right morphs oo to oh to ah to eh", oo.vowel === "oo" && oh.vowel === "oh" && ah.vowel === "ah" && eh.vowel === "eh", JSON.stringify({ oo: oo.vowel, oh: oh.vowel, ah: ah.vowel, eh: eh.vowel }));
+    assert("five formants stay in sung vocal ranges", oo.f1 < 360 && oo.f2 < 980 && ah.f1 > 650 && eh.f2 > 1600 && oo.f5 > 3400 && eh.f4 > 3200, JSON.stringify({ oo, eh }));
+    assert("formant Q values stay warm rather than whistling", [oo, oh, ah, eh].every((v) => v.q1 <= 9.4 && v.q2 <= 9.4 && v.q5 >= 3.2), JSON.stringify({ oo, eh }));
+    assert("ah opens F1 wider than oo", ah.f1 > oo.f1 + 300, oo.f1 + " -> " + ah.f1);
+    const chordMinor = A.scaleChordSemitones(StudioPatterns.SEQ_SCALES.cMinor);
+    const chordMajor = A.scaleChordSemitones(StudioPatterns.SEQ_SCALES.cMajor);
+    assert("C Minor Deep House chord is minor 7", chordMinor.third === 3 && chordMinor.fifth === 7 && chordMinor.seventh === 10, JSON.stringify(chordMinor));
+    assert("C Major Deep House chord is major 7", chordMajor.third === 4 && chordMajor.fifth === 7 && chordMajor.seventh === 11, JSON.stringify(chordMajor));
+    const glottal = A.glottalPulseHarmonics(24);
+    const h1 = A.harmonicMagnitude(glottal, 1);
+    const h2 = A.harmonicMagnitude(glottal, 2);
+    const h4 = A.harmonicMagnitude(glottal, 4);
+    const h8 = A.harmonicMagnitude(glottal, 8);
+    assert("glottal pulse keeps a strong fundamental", h1 > h2 && h1 > 0.7, JSON.stringify({ h1, h2, h4, h8 }));
+    const octDrop = 20 * Math.log10(Math.max(1e-9, h4) / Math.max(1e-9, h8));
+    assert("glottal pulse rolls off near 12 dB per octave", octDrop > 8 && octDrop < 18, String(octDrop));
+    assert("baritone formants sit lower than soprano formants", A.formantScaleForHarm(0.5) < A.formantScaleForHarm(1) && A.formantScaleForHarm(2) > A.formantScaleForHarm(1), "");
 
     const breeze = A.natureTone(0.2, 0.05, "wind");
     const gust = A.natureTone(0.85, 0.95, "wind");
@@ -110,6 +148,13 @@
     engine.restoreSnapshot(choirSnap);
     assert("save/load restores Large Choir and its curve", engine.ambient.voice === "largeChoir" && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
 
+    engine.ambient.voice = "electro-edm";
+    engine.ambient.curve = [{ t: 0, x: 0.2, y: 0.4 }, { t: 8, x: 0.85, y: 0.7 }];
+    const electroSnap = engine.snapshot();
+    engine.blankMix();
+    engine.restoreSnapshot(electroSnap);
+    assert("save/load restores Electro EDM and its curve", engine.ambient.voice === "electro-edm" && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
+
     engine.ambient.voice = "wind";
     engine.ambient.curve = [{ t: 0, x: 0.2, y: 0.1 }, { t: 8, x: 0.8, y: 0.95 }];
     const windSnap = engine.snapshot();
@@ -118,12 +163,30 @@
     assert("save/load restores Wind in Leaves gust curve", engine.ambient.voice === "wind" && engine.ambient.curve.length === 2, JSON.stringify(engine.ambient));
 
     async function finish() {
-      const voices = ["trio", "smallChoir", "largeChoir", "wind", "ocean"];
+      const voices = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass", "trio", "smallChoir", "largeChoir", "wind", "ocean"];
+      const signatures = {};
       for (let i = 0; i < voices.length; i++) {
         const measured = await engine.measureAmbientVoice(voices[i], 0.55, 0.62);
+        signatures[voices[i]] = measured;
         assert(voices[i] + " offline render is audible", measured.rms > 0.008 && measured.peak > 0.03, JSON.stringify(measured));
         assert(voices[i] + " offline render does not clip", measured.peak < 0.98, JSON.stringify(measured));
       }
+      const distinctIds = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass", "trio", "smallChoir", "largeChoir"];
+      for (let i = 0; i < distinctIds.length; i++) {
+        for (let j = i + 1; j < distinctIds.length; j++) {
+          const a = signatures[distinctIds[i]];
+          const b = signatures[distinctIds[j]];
+          const delta = Math.abs(a.rms - b.rms) + Math.abs(a.peak - b.peak) + Math.abs((a.windows[2] || 0) - (b.windows[2] || 0)) + Math.abs((a.windows[6] || 0) - (b.windows[6] || 0));
+          assert(distinctIds[i] + " and " + distinctIds[j] + " render distinctly", delta > 0.004, JSON.stringify({ a: { rms: a.rms, peak: a.peak }, b: { rms: b.rms, peak: b.peak }, delta }));
+        }
+      }
+      const choirLeft = await engine.measureAmbientVoice("trio", 0.05, 0.55);
+      const choirRight = await engine.measureAmbientVoice("trio", 0.95, 0.55);
+      assert("Harmonizing Trio vowel morph changes the offline tone", Math.abs(choirLeft.rms - choirRight.rms) + Math.abs(choirLeft.peak - choirRight.peak) > 0.004, JSON.stringify({ choirLeft, choirRight }));
+      const futureLeft = await engine.measureAmbientVoice("future-bass", 0.08, 0.5);
+      const futureRight = await engine.measureAmbientVoice("future-bass", 0.95, 0.5);
+      const futureDelta = (futureLeft.windows || []).reduce((sum, v, idx) => sum + Math.abs(v - ((futureRight.windows || [])[idx] || 0)), 0) + Math.abs(futureLeft.rms - futureRight.rms) + Math.abs(futureLeft.peak - futureRight.peak);
+      assert("Future Bass drag changes the offline tone", futureDelta > 0.02, JSON.stringify({ futureDelta, futureLeft, futureRight }));
       const quietOcean = await engine.measureAmbientVoice("ocean", 0.2, 0.05);
       const loudOcean = await engine.measureAmbientVoice("ocean", 0.2, 0.95);
       assert("Ocean Waves crash is louder than the receded shore", loudOcean.rms > quietOcean.rms * 1.15, quietOcean.rms + " -> " + loudOcean.rms);
