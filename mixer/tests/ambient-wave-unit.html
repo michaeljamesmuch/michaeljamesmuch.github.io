@@ -19,7 +19,12 @@
     const A = StudioAmbient;
     const defaults = A.defaultAmbientState();
     assert("default voice is Warm Organ", defaults.voice === "organ", defaults.voice);
-    assert("default root is C3", defaults.rootMidi === 48, String(defaults.rootMidi));
+    assert("default root is C4", defaults.rootMidi === 60, String(defaults.rootMidi));
+    assert("default ±1 octave spans C3 to C5", Math.abs(A.yToMidi(0, defaults.rootMidi, "octave") - 48) < 0.001 && Math.abs(A.yToMidi(1, defaults.rootMidi, "octave") - 72) < 0.001, A.yToMidi(0, 60, "octave") + ".." + A.yToMidi(1, 60, "octave"));
+    assert("C4 is 261.6 Hz", Math.abs(A.midiToFreq(60) - 261.6256) < 0.01, String(A.midiToFreq(60)));
+    assert("Theremin and Glass Armonica sing one octave above the pad pitch", A.voiceRegisterOffset("theremin") === 12 && A.voiceRegisterOffset("glass-armonica") === 12 && A.voiceRegisterOffset("organ") === 0, "");
+    assert("older saved C3 roots still restore", A.restoreAmbientState({ voice: "organ", rootMidi: 48 }).rootMidi === 48, String(A.restoreAmbientState({ voice: "organ", rootMidi: 48 }).rootMidi));
+    assert("missing saved roots restore the C4 default", A.restoreAmbientState({ voice: "theremin" }).rootMidi === 60, String(A.restoreAmbientState({ voice: "theremin" }).rootMidi));
     assert("trance pulse starts off", defaults.trancePulse === false, String(defaults.trancePulse));
     assert("Goa Trance is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("goa") >= 0, A.AMBIENT_VOICE_IDS.join(","));
     assert("House Trance is a selectable voice", A.AMBIENT_VOICE_IDS.indexOf("house-trance") >= 0, A.AMBIENT_VOICE_IDS.join(","));
@@ -66,6 +71,11 @@
     const futureLeft = A.xToFilter(0.1, 0.5, "future-bass");
     const futureRight = A.xToFilter(0.95, 0.5, "future-bass");
     assert("Future Bass wobble depth grows as you drag right", futureRight.wobble > futureLeft.wobble + 0.4, futureLeft.wobble + " -> " + futureRight.wobble);
+    A.AMBIENT_VOICE_IDS.forEach((voice) => {
+      const leftCut = A.xToFilter(0, 0.5, voice).cutoff;
+      assert(voice + " left-side filter floor stays at least 550 Hz", leftCut >= 550, String(leftCut));
+    });
+    assert("low pad positions get Fletcher-Munson loudness compensation", A.lowPitchLoudnessGain(0) > 1.4 && A.lowPitchLoudnessGain(0.1) > 1.3 && Math.abs(A.lowPitchLoudnessGain(0.5) - 1) < 0.001 && Math.abs(A.lowPitchLoudnessGain(0.9) - 1) < 0.001, JSON.stringify({ y0: A.lowPitchLoudnessGain(0), y01: A.lowPitchLoudnessGain(0.1), y05: A.lowPitchLoudnessGain(0.5) }));
 
     const curve = [
       { t: 0, x: 0.1, y: 0.2 },
@@ -125,6 +135,10 @@
     const breeze = A.natureTone(0.2, 0.05, "wind");
     const gust = A.natureTone(0.85, 0.95, "wind");
     assert("dragging up swells Wind in Leaves intensity", gust.intensity > breeze.intensity + 0.5, breeze.intensity + " -> " + gust.intensity);
+    const windFloor = A.natureTone(0.2, 0.1, "wind");
+    const oceanFloor = A.natureTone(0.2, 0.1, "ocean");
+    assert("Wind in Leaves keeps an audible breeze floor at the bottom of the pad", windFloor.intensity >= 0.4, String(windFloor.intensity));
+    assert("Ocean Waves keeps an audible distant-surf floor at the bottom of the pad", oceanFloor.intensity >= 0.4, String(oceanFloor.intensity));
     assert("dragging right brightens leaf rustle", gust.leaf > breeze.leaf && gust.leafCut > breeze.leafCut, breeze.leaf + " -> " + gust.leaf);
     const receded = A.natureTone(0.15, 0.05, "ocean");
     const crash = A.natureTone(0.9, 0.98, "ocean");
@@ -133,7 +147,7 @@
 
     const thereminLeft = A.historicTone(0.05, 0.5, "theremin");
     const thereminRight = A.historicTone(0.95, 0.5, "theremin");
-    assert("Theremin drag right swells expression and blooms 5.5-6.2 Hz vibrato", thereminRight.expression > thereminLeft.expression + 0.4 && thereminLeft.vibratoHz >= 5.5 && thereminRight.vibratoHz <= 6.2 && thereminRight.vibratoCents > thereminLeft.vibratoCents + 20, JSON.stringify({ thereminLeft, thereminRight }));
+    assert("Theremin left side stays clearly audible while the right side blooms 5.5-6.2 Hz vibrato", thereminLeft.expression >= 0.65 && thereminRight.expression > thereminLeft.expression + 0.25 && thereminRight.expression <= 1.001 && thereminLeft.vibratoHz >= 5.5 && thereminRight.vibratoHz <= 6.2 && thereminRight.vibratoCents > thereminLeft.vibratoCents + 20, JSON.stringify({ thereminLeft, thereminRight }));
     const ondesLeft = A.historicTone(0.08, 0.5, "ondes-martenot");
     const ondesRight = A.historicTone(0.94, 0.5, "ondes-martenot");
     assert("Ondes Martenot drag right opens Palme / Metallic shimmer", ondesRight.palme > ondesLeft.palme + 0.5 && ondesRight.metallic > ondesLeft.metallic && ondesRight.hall > ondesLeft.hall, JSON.stringify({ ondesLeft, ondesRight }));
@@ -250,6 +264,32 @@
       const softWind = await engine.measureAmbientVoice("wind", 0.2, 0.08);
       const hardWind = await engine.measureAmbientVoice("wind", 0.2, 0.95);
       assert("Wind in Leaves gust is louder than a breeze", hardWind.rms > softWind.rms * 1.1, softWind.rms + " -> " + hardWind.rms);
+
+      const iphoneVoices = A.AMBIENT_VOICE_IDS.slice();
+      const corners = [
+        { name: "bottom-left", x: 0.1, y: 0.1 },
+        { name: "bottom-right", x: 0.9, y: 0.1 },
+        { name: "top-left", x: 0.1, y: 0.9 },
+        { name: "top-right", x: 0.9, y: 0.9 },
+      ];
+      for (let i = 0; i < iphoneVoices.length; i++) {
+        const voice = iphoneVoices[i];
+        const measured = {};
+        for (let c = 0; c < corners.length; c++) {
+          const corner = corners[c];
+          measured[corner.name] = await engine.measureAmbientVoice(voice, corner.x, corner.y);
+          assert(voice + " " + corner.name + " stays unclipped", measured[corner.name].peak < 0.98, JSON.stringify(measured[corner.name]));
+        }
+        const topRightHp = measured["top-right"].hpRms;
+        ["bottom-left", "bottom-right"].forEach((cornerName) => {
+          const corner = measured[cornerName];
+          assert(voice + " " + cornerName + " stays clearly audible after a 300 Hz iPhone high-pass", corner.hpRms >= 0.03 && corner.hpRms >= topRightHp * 0.4, JSON.stringify({ hpRms: corner.hpRms, topRightHp, peak: corner.peak, midi: corner.midi }));
+        });
+      }
+      const thereminBottom = await engine.measureAmbientVoice("theremin", 0.1, 0.1);
+      assert("Theremin bottom-left sings in a phone-audible register", thereminBottom.freq >= 240, String(thereminBottom.freq));
+      const glassBottom = await engine.measureAmbientVoice("glass-armonica", 0.1, 0.1);
+      assert("Glass Armonica bottom-left sings in a phone-audible register", glassBottom.freq >= 240, String(glassBottom.freq));
 
       const failed = results.filter((r) => !r.ok);
       document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
