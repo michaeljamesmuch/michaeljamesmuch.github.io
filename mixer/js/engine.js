@@ -951,7 +951,7 @@
       return { waves: [["sawtooth", -8, 0.18], ["sawtooth", 7, 0.18], ["sawtooth", 0, 0.12]], sub: 0.08, attack: 0.28, formant: false, acid: false };
     }
     if (voice === "choir") {
-      return { waves: [["sawtooth", -6, 0.16], ["sawtooth", 8, 0.16], ["triangle", 0, 0.12]], sub: 0.06, attack: 0.22, formant: true, acid: false };
+      return { waves: [["sawtooth", -6, 0.22], ["sawtooth", 8, 0.22], ["triangle", 0, 0.18], ["sine", 12, 0.08]], sub: 0.04, attack: 0.22, formant: true, acid: false };
     }
     if (voice === "goa") {
       return { waves: [["sawtooth", -5, 0.3], ["sawtooth", 6, 0.28], ["square", 0, 0.07]], sub: 0.16, attack: 0.03, formant: false, acid: true };
@@ -1256,9 +1256,12 @@
     clip.oversample = "2x";
     const outGain = ctx.createGain();
     outGain.gain.value = spec.outGain || 1;
-    env.connect(clip);
-    clip.connect(outGain);
-    outGain.connect(dest);
+    const padGain = ctx.createGain();
+    padGain.gain.value = Ambient.padOutputGain(0.5, voiceId);
+    env.connect(padGain);
+    padGain.connect(outGain);
+    outGain.connect(clip);
+    clip.connect(dest);
 
     return {
       voiceId,
@@ -1273,6 +1276,7 @@
       delayFb,
       pulse,
       env,
+      padGain,
       spec,
       vocal: true,
       started: true,
@@ -1313,11 +1317,11 @@
 
       windA = ctx.createBiquadFilter();
       windA.type = "bandpass";
-      windA.frequency.value = 420;
-      windA.Q.value = 2.6;
+      windA.frequency.value = 620;
+      windA.Q.value = 2.2;
       windB = ctx.createBiquadFilter();
       windB.type = "bandpass";
-      windB.frequency.value = 980;
+      windB.frequency.value = 1280;
       windB.Q.value = 3.1;
       woodlandGain = ctx.createGain();
       woodlandGain.gain.value = 0.55;
@@ -1369,20 +1373,20 @@
 
       oceanRumble = ctx.createBiquadFilter();
       oceanRumble.type = "lowpass";
-      oceanRumble.frequency.value = 220;
+      oceanRumble.frequency.value = 420;
       oceanRumble.Q.value = 0.8;
       rumbleGain = ctx.createGain();
-      rumbleGain.gain.value = 0.7;
+      rumbleGain.gain.value = 0.55;
       brownSrc.connect(oceanRumble);
       oceanRumble.connect(rumbleGain);
       rumbleGain.connect(mix);
 
       oceanWash = ctx.createBiquadFilter();
       oceanWash.type = "bandpass";
-      oceanWash.frequency.value = 420;
+      oceanWash.frequency.value = 680;
       oceanWash.Q.value = 0.7;
       washGain = ctx.createGain();
-      washGain.gain.value = 0.38;
+      washGain.gain.value = 0.52;
       pinkSrc.connect(oceanWash);
       oceanWash.connect(washGain);
       washGain.connect(mix);
@@ -1396,7 +1400,7 @@
       foamBand.frequency.value = 4200;
       foamBand.Q.value = 0.7;
       foamGain = ctx.createGain();
-      foamGain.gain.value = 0.16;
+      foamGain.gain.value = 0.22;
       whiteSrc.connect(oceanFoam);
       oceanFoam.connect(foamBand);
       foamBand.connect(foamGain);
@@ -1436,7 +1440,14 @@
     filter.connect(pulse);
     delayWet.connect(pulse);
     pulse.connect(env);
-    env.connect(dest);
+    const padGain = ctx.createGain();
+    padGain.gain.value = Ambient.padOutputGain(0.5, voiceId);
+    const clip = ctx.createWaveShaper();
+    clip.curve = makeVoiceSoftClipCurve();
+    clip.oversample = "2x";
+    env.connect(padGain);
+    padGain.connect(clip);
+    clip.connect(dest);
 
     return {
       voiceId,
@@ -1448,6 +1459,7 @@
       delayFb,
       pulse,
       env,
+      padGain,
       spec,
       nature: true,
       windA,
@@ -1672,7 +1684,10 @@
     const clip = ctx.createWaveShaper();
     clip.curve = makeVoiceSoftClipCurve();
     clip.oversample = "2x";
-    env.connect(clip);
+    const padGain = ctx.createGain();
+    padGain.gain.value = Ambient.padOutputGain(0.5, voiceId);
+    env.connect(padGain);
+    padGain.connect(clip);
     clip.connect(dest);
 
     return {
@@ -1688,6 +1703,7 @@
       sidechain,
       pulse,
       env,
+      padGain,
       spec,
       edm: true,
       wobbleLfo,
@@ -1780,15 +1796,17 @@
 
     const vibratoDepths = [];
     if (voiceId === "theremin") {
-      const fund = addOsc("sine", rootFreq, 0, 0.34, 1, "tone");
-      addOsc("sine", rootFreq * 2, 3, 0.078, 2, "harm2");
-      addOsc("sine", rootFreq * 3, -4, 0.036, 3, "harm3");
+      const fund = addOsc("sine", rootFreq, 0, 0.3, 1, "tone");
+      addOsc("sine", rootFreq * 2, 3, 0.16, 2, "harm2");
+      addOsc("sine", rootFreq * 3, -4, 0.09, 3, "harm3");
+      addOsc("triangle", rootFreq * 2, 6, 0.045, 2, "harm2");
       const vib = addVibrato(fund, 5.85, 0);
       vibratoLfo = vib.lfo;
       vibratoDepth = vib.depth;
       vibratoDepths.push(vib.depth);
       vibratoDepths.push(addVibrato(oscs[1].osc, 5.78, 0).depth);
       vibratoDepths.push(addVibrato(oscs[2].osc, 5.92, 0).depth);
+      vibratoDepths.push(addVibrato(oscs[3].osc, 5.86, 0).depth);
       exprGain = ctx.createGain();
       exprGain.gain.value = 0.72;
       mix.connect(exprGain);
@@ -1802,12 +1820,13 @@
     } else if (voiceId === "ondes-martenot") {
       addOsc("triangle", rootFreq, -4, 0.28, 1, "tone");
       addOsc("triangle", rootFreq, 6, 0.16, 1, "tone");
-      addOsc("sawtooth", rootFreq, 2, 0.055, 1, "saw");
-      addOsc("sine", rootFreq * 2, -3, 0.05, 2, "harm2");
+      addOsc("sawtooth", rootFreq, 2, 0.07, 1, "saw");
+      addOsc("sine", rootFreq * 2, -3, 0.12, 2, "harm2");
+      addOsc("sine", rootFreq * 3, 5, 0.06, 3, "harm3");
       const body = ctx.createBiquadFilter();
       body.type = "lowpass";
-      body.frequency.value = 980;
-      body.Q.value = 1.15;
+      body.frequency.value = 1680;
+      body.Q.value = 0.95;
       mix.connect(body);
       palmeFilter = ctx.createBiquadFilter();
       palmeFilter.type = "bandpass";
@@ -1833,12 +1852,14 @@
       filter.Q.value = 0.9;
       ondesMix.connect(filter);
     } else if (voiceId === "trautonium") {
-      addOsc("sawtooth", rootFreq, -7, 0.2, 1, "tone");
-      addOsc("sawtooth", rootFreq, 8, 0.16, 1, "tone");
-      addOsc("square", rootFreq, 0, 0.045, 1, "reed");
-      const sub = addOsc("sine", rootFreq * 0.5, 0, 0.18, 0.5, "sub");
+      addOsc("sawtooth", rootFreq, -7, 0.22, 1, "tone");
+      addOsc("sawtooth", rootFreq, 8, 0.18, 1, "tone");
+      addOsc("square", rootFreq, 0, 0.055, 1, "reed");
+      addOsc("sawtooth", rootFreq * 2, 4, 0.07, 2, "harm2");
+      addOsc("sine", rootFreq * 3, -3, 0.045, 3, "harm3");
+      const sub = addOsc("sine", rootFreq * 0.5, 0, 0.12, 0.5, "sub");
       subGain = oscs[oscs.length - 1].g;
-      addOsc("sine", rootFreq * (2 / 3), -2, 0.07, 2 / 3, "subfifth");
+      addOsc("sine", rootFreq * (2 / 3), -2, 0.05, 2 / 3, "subfifth");
       formant = ctx.createBiquadFilter();
       formant.type = "bandpass";
       formant.frequency.value = 620;
@@ -1849,7 +1870,7 @@
       biteGain.gain.value = 0.28;
       const woody = ctx.createBiquadFilter();
       woody.type = "lowpass";
-      woody.frequency.value = 740;
+      woody.frequency.value = 1280;
       woody.Q.value = 0.85;
       const trautMix = ctx.createGain();
       mix.connect(woody);
@@ -1862,14 +1883,15 @@
       filter.Q.value = 1.4;
       trautMix.connect(filter);
     } else if (voiceId === "glass-armonica") {
-      const hum = addOsc("sine", rootFreq, 0, 0.3, 1, "hum");
+      const hum = addOsc("sine", rootFreq, 0, 0.28, 1, "hum");
       humGain = oscs[oscs.length - 1].g;
       addOsc("sine", rootFreq, 6, 0.08, 1, "beat");
-      const crystal = addOsc("sine", rootFreq * 2.756, -3, 0.07, 2.756, "crystal");
+      const crystal = addOsc("sine", rootFreq * 2.756, -3, 0.09, 2.756, "crystal");
       crystalGain = oscs[oscs.length - 1].g;
-      const overtone = addOsc("sine", rootFreq * 5.4, 4, 0.028, 5.4, "overtone");
+      const overtone = addOsc("sine", rootFreq * 5.4, 4, 0.04, 5.4, "overtone");
       overtoneGain = oscs[oscs.length - 1].g;
-      addOsc("sine", rootFreq * 2, 2, 0.04, 2, "harm2");
+      addOsc("sine", rootFreq * 2, 2, 0.14, 2, "harm2");
+      addOsc("sine", rootFreq * 3, -5, 0.08, 3, "harm3");
       const spin = ctx.createOscillator();
       spin.type = "sine";
       spin.frequency.value = 0.37;
@@ -1883,14 +1905,17 @@
       filter.Q.value = 0.7;
       mix.connect(filter);
     } else {
-      const flute = addOsc("sine", rootFreq, -3, 0.22, 1, "flute");
+      const flute = addOsc("sine", rootFreq, -3, 0.24, 1, "flute");
       fluteGain = ctx.createGain();
       fluteGain.gain.value = 0.92;
       oscs[oscs.length - 1].g.disconnect();
       oscs[oscs.length - 1].osc.connect(oscs[oscs.length - 1].g);
       oscs[oscs.length - 1].g.connect(fluteGain);
       fluteGain.connect(oscIndex % 2 === 0 ? left : right);
-      addOsc("sine", rootFreq * 2, 4, 0.05, 2, "flute");
+      addOsc("sine", rootFreq * 2, 4, 0.11, 2, "flute");
+      oscs[oscs.length - 1].g.disconnect();
+      oscs[oscs.length - 1].g.connect(fluteGain);
+      addOsc("sine", rootFreq * 3, -2, 0.055, 3, "flute");
       oscs[oscs.length - 1].g.disconnect();
       oscs[oscs.length - 1].g.connect(fluteGain);
       addOsc("triangle", rootFreq, 2, 0.06, 1, "flute");
@@ -1903,7 +1928,10 @@
         oscs[oscs.length - 1].g.disconnect();
         oscs[oscs.length - 1].g.connect(stringsGain);
       });
-      addOsc("sawtooth", rootFreq * 2, 7, 0.03, 2, "strings");
+      addOsc("sawtooth", rootFreq * 2, 7, 0.055, 2, "strings");
+      oscs[oscs.length - 1].g.disconnect();
+      oscs[oscs.length - 1].g.connect(stringsGain);
+      addOsc("sawtooth", rootFreq * 3, -4, 0.028, 3, "strings");
       oscs[oscs.length - 1].g.disconnect();
       oscs[oscs.length - 1].g.connect(stringsGain);
       stringsGain.connect(left);
@@ -2014,7 +2042,10 @@
     const clip = ctx.createWaveShaper();
     clip.curve = makeVoiceSoftClipCurve();
     clip.oversample = "2x";
-    env.connect(clip);
+    const padGain = ctx.createGain();
+    padGain.gain.value = Ambient.padOutputGain(0.5, voiceId);
+    env.connect(padGain);
+    padGain.connect(clip);
     clip.connect(dest);
 
     return {
@@ -2028,6 +2059,7 @@
       delayWet,
       pulse,
       env,
+      padGain,
       spec,
       historic: true,
       exprGain,
@@ -2125,20 +2157,24 @@
       formantMix = ctx.createGain();
       formantMix.gain.value = 1;
       const gA = ctx.createGain();
-      gA.gain.value = 0.72;
+      gA.gain.value = 0.86;
       const gB = ctx.createGain();
-      gB.gain.value = 0.48;
+      gB.gain.value = 0.62;
       const gAir = ctx.createGain();
-      gAir.gain.value = 0.16;
+      gAir.gain.value = 0.28;
+      const dryBody = ctx.createGain();
+      dryBody.gain.value = 0.42;
       mix.connect(formantA);
       mix.connect(formantB);
       mix.connect(air);
+      mix.connect(dryBody);
       formantA.connect(gA);
       formantB.connect(gB);
       air.connect(gAir);
       gA.connect(formantMix);
       gB.connect(formantMix);
       gAir.connect(formantMix);
+      dryBody.connect(formantMix);
       head = formantMix;
     }
 
@@ -2191,7 +2227,14 @@
     chorusOut.connect(pulse);
     delayWet.connect(pulse);
     pulse.connect(env);
-    env.connect(dest);
+    const padGain = ctx.createGain();
+    padGain.gain.value = Ambient.padOutputGain(0.5, voiceId);
+    const clip = ctx.createWaveShaper();
+    clip.curve = makeVoiceSoftClipCurve();
+    clip.oversample = "2x";
+    env.connect(padGain);
+    padGain.connect(clip);
+    clip.connect(dest);
 
     return {
       voiceId,
@@ -2206,6 +2249,7 @@
       delayFb,
       pulse,
       env,
+      padGain,
       spec,
       started: true,
     };
@@ -2279,19 +2323,27 @@
     if (nodes.voiceId === "wind") {
       set(nodes.windA && nodes.windA.frequency, tone.gustA);
       set(nodes.windB && nodes.windB.frequency, tone.gustB);
-      set(nodes.woodlandGain && nodes.woodlandGain.gain, tone.woodland * 1.55);
-      set(nodes.leafGain && nodes.leafGain.gain, tone.leaf * 1.25);
+      set(nodes.woodlandGain && nodes.woodlandGain.gain, tone.woodland * 1.7);
+      set(nodes.leafGain && nodes.leafGain.gain, tone.leaf * 1.45);
       set(nodes.leafFilter && nodes.leafFilter.frequency, tone.leafCut);
-      set(nodes.filter.frequency, 900 + tone.shimmer * 42 + tone.intensity * 800);
+      set(nodes.filter.frequency, 1200 + tone.shimmer * 42 + tone.intensity * 800);
     } else {
-      set(nodes.rumbleGain && nodes.rumbleGain.gain, tone.rumble * 0.82);
-      set(nodes.washGain && nodes.washGain.gain, tone.intensity * 0.5);
-      set(nodes.foamGain && nodes.foamGain.gain, tone.foam * 0.56);
+      set(nodes.rumbleGain && nodes.rumbleGain.gain, tone.rumble * 0.7);
+      set(nodes.washGain && nodes.washGain.gain, tone.intensity * 0.72);
+      set(nodes.foamGain && nodes.foamGain.gain, tone.foam * 0.7);
       set(nodes.oceanRumble && nodes.oceanRumble.frequency, tone.rumbleCut);
       set(nodes.oceanWash && nodes.oceanWash.frequency, tone.washCut);
       set(nodes.oceanFoam && nodes.oceanFoam.frequency, tone.foamCut);
-      set(nodes.filter.frequency, 700 + tone.shimmer * 48 + tone.intensity * 600);
+      set(nodes.filter.frequency, 980 + tone.shimmer * 48 + tone.intensity * 700);
     }
+    applyPadLoudness(nodes, y, false, time);
+  }
+
+  function applyPadLoudness(nodes, y, ramp, time) {
+    if (!nodes || !nodes.padGain) return;
+    const gain = Ambient.padOutputGain(y, nodes.voiceId);
+    if (ramp) nodes.padGain.gain.linearRampToValueAtTime(gain, time);
+    else nodes.padGain.gain.setTargetAtTime(gain, time, 0.05);
   }
 
   function applyHistoricTone(nodes, x, y, time, ramp) {
@@ -2323,7 +2375,7 @@
       set(nodes.reedGain && nodes.reedGain.gain, tone.reed);
       set(nodes.biteGain && nodes.biteGain.gain, tone.bite);
       set(nodes.subGain && nodes.subGain.gain, tone.sub);
-      set(nodes.filter.frequency, 720 + tone.bite * 1680);
+      set(nodes.filter.frequency, 980 + tone.bite * 1680);
       set(nodes.filter.Q, 1.1 + tone.bite * 2.4);
     } else if (nodes.voiceId === "glass-armonica") {
       set(nodes.humGain && nodes.humGain.gain, 0.22 + tone.hum * 0.16);
@@ -2366,6 +2418,7 @@
     }
     applyVocalFormants(nodes, x, t, false);
     applyHistoricTone(nodes, x, y, t, false);
+    applyPadLoudness(nodes, y, false, t);
   }
 
   function scheduleAmbientCurve(nodes, curve, loopDur, durationSec, state, scale, startTime) {
@@ -2382,7 +2435,7 @@
       return;
     }
     applyChoirHarmonics(nodes, scale);
-    const firstMidi = Ambient.mappedMidi(first.y, state, scale);
+    const firstMidi = Ambient.soundingMidi(first.y, state, scale);
     const firstFreq = Ambient.midiToFreq(firstMidi);
     const firstFilt = Ambient.xToFilter(first.x, first.y, state.voice);
     nodes.oscs.forEach((item) => {
@@ -2395,9 +2448,10 @@
     }
     applyVocalFormants(nodes, first.x, t0, false);
     applyHistoricTone(nodes, first.x, first.y, t0, false);
+    if (nodes.padGain) nodes.padGain.gain.setValueAtTime(Ambient.padOutputGain(first.y, state.voice), t0);
     for (let t = step; t <= durationSec + 0.0001; t += step) {
       const pt = Ambient.sampleCurve(curve, t % loopDur, loopDur);
-      const midi = Ambient.mappedMidi(pt.y, state, scale);
+      const midi = Ambient.soundingMidi(pt.y, state, scale);
       const freq = Ambient.midiToFreq(midi);
       const filt = Ambient.xToFilter(pt.x, pt.y, state.voice);
       const when = t0 + t;
@@ -2411,6 +2465,7 @@
       }
       applyVocalFormants(nodes, pt.x, when, true);
       applyHistoricTone(nodes, pt.x, pt.y, when, true);
+      applyPadLoudness(nodes, pt.y, true, when);
     }
   }
 
@@ -3698,7 +3753,7 @@
     }
 
     ambientToneFromState(state, x, y) {
-      const midi = Ambient.mappedMidi(y, state, this.currentAmbientScale());
+      const midi = Ambient.soundingMidi(y, state, this.currentAmbientScale());
       const freq = Ambient.midiToFreq(midi);
       const filter = Ambient.xToFilter(x, y, state.voice);
       const nature = Ambient.isNatureVoice(state.voice) ? Ambient.natureTone(x, y, state.voice) : null;
@@ -4419,7 +4474,7 @@
       const nodes = createAmbientVoice(offline, dest, voice, scale, this.masterBpm);
       nodes.env.gain.setValueAtTime(0.0001, 0);
       nodes.env.gain.linearRampToValueAtTime(0.9, 0.08);
-      const midi = Ambient.mappedMidi(yy, { rootMidi: this.ambient.rootMidi, range: this.ambient.range, glide: this.ambient.glide }, scale);
+      const midi = Ambient.soundingMidi(yy, { voice, rootMidi: this.ambient.rootMidi, range: this.ambient.range, glide: this.ambient.glide }, scale);
       const freq = Ambient.midiToFreq(midi);
       const filter = Ambient.xToFilter(xx, yy, voice);
       applyAmbientTone(nodes, freq, filter, 0.02, false, { scale, x: xx, y: yy });
@@ -4429,6 +4484,7 @@
       stopAmbientVoiceNodes(nodes, duration);
       const rendered = await offline.startRendering();
       const stats = this.bufferStats(rendered);
+      const hp = await this.highpassAmbientBuffer(rendered, 300);
       const windows = [];
       const data = rendered.getChannelData(0);
       const win = Math.max(1, Math.floor(data.length / 8));
@@ -4443,10 +4499,30 @@
         voice,
         peak: stats.peak,
         rms: stats.rms,
+        hpRms: hp.rms,
+        hpPeak: hp.peak,
         windows,
         duration,
         sampleRate,
+        midi,
+        freq,
       };
+    }
+
+    async highpassAmbientBuffer(buffer, cutoffHz) {
+      const sampleRate = buffer.sampleRate;
+      const offline = new OfflineAudioContext(buffer.numberOfChannels, buffer.length, sampleRate);
+      const src = offline.createBufferSource();
+      src.buffer = buffer;
+      const hp = offline.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = cutoffHz || 300;
+      hp.Q.value = 0.707;
+      src.connect(hp);
+      hp.connect(offline.destination);
+      src.start(0);
+      const filtered = await offline.startRendering();
+      return this.bufferStats(filtered);
     }
 
     async measureDrumVoice(kind, vel) {

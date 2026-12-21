@@ -51,7 +51,9 @@
   const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
   const ROOT_MIN = 36;
   const ROOT_MAX = 72;
-  const DEFAULT_ROOT = 48;
+  const DEFAULT_ROOT = 60;
+  const PAD_OUTPUT_GAIN = 1.34;
+  const LOW_Y_BOOST_DB = 4.5;
   const MAX_CURVE_POINTS = 720;
   const WAVE_SLOT_COUNT = 4;
   const WAVE_TRACK_IDS = ["ambientWave", "ambientWave2", "ambientWave3", "ambientWave4"];
@@ -241,6 +243,38 @@
     return nearestScaleMidi(raw, scalePitchClasses(scale));
   }
 
+  function voiceRegisterOffset(voice) {
+    return voice === "theremin" || voice === "glass-armonica" ? 12 : 0;
+  }
+
+  function soundingMidi(y, state, scale) {
+    const voice = state && state.voice;
+    return mappedMidi(y, state, scale) + voiceRegisterOffset(voice);
+  }
+
+  function lowPitchLoudnessGain(y) {
+    const yy = clamp(y, 0, 1);
+    if (yy >= 0.5) return 1;
+    const t = (0.5 - yy) / 0.5;
+    return Math.pow(10, (LOW_Y_BOOST_DB * t) / 20);
+  }
+
+  function voicePadMakeup(voice) {
+    if (voice === "choir") return 2.35;
+    if (voice === "future-bass" || voice === "progressive-edm") return 1.48;
+    if (voice === "largeChoir") return 1.32;
+    if (voice === "smallChoir" || voice === "trio") return 1.18;
+    if (voice === "wind" || voice === "ocean") return 1.42;
+    if (voice === "theremin" || voice === "glass-armonica") return 1.28;
+    if (isHistoricVoice(voice)) return 1.22;
+    if (voice === "house-trance" || voice === "deep-house") return 1.16;
+    return 1.08;
+  }
+
+  function padOutputGain(y, voice) {
+    return PAD_OUTPUT_GAIN * voicePadMakeup(voice) * lowPitchLoudnessGain(y);
+  }
+
   function isVocalChoirVoice(voice) {
     return VOCAL_CHOIR_IDS.indexOf(voice) >= 0;
   }
@@ -261,7 +295,7 @@
     const xx = clamp(x, 0, 1);
     const yy = clamp(y, 0, 1);
     if (voice === "theremin") {
-      const expression = 0.34 + xx * 0.66;
+      const expression = 0.68 + xx * 0.32;
       const vibratoHz = 5.5 + xx * 0.7;
       const vibratoCents = xx * xx * 32;
       return {
@@ -269,7 +303,7 @@
         expression: expression,
         vibratoHz: vibratoHz,
         vibratoCents: vibratoCents,
-        presence: 0.42 + xx * 0.58,
+        presence: 0.58 + xx * 0.42,
         halo: 0.16 + xx * 0.22,
         shimmer: Math.round(xx * 100),
         label: (xx < 0.34 ? "Soft" : xx > 0.7 ? "Sung" : "Swell") + " " + Math.round(expression * 100) + "% · Vib " + vibratoHz.toFixed(1) + " Hz",
@@ -333,29 +367,29 @@
     const xx = clamp(x, 0, 1);
     const yy = clamp(y, 0, 1);
     if (voice === "ocean") {
-      const swell = 0.1 + yy * 0.9;
+      const swell = 0.38 + yy * 0.62;
       const crash = yy * yy;
       const rumble = swell * (0.92 - xx * 0.38);
-      const foam = (0.06 + crash * 0.94) * (0.18 + xx * 0.82);
+      const foam = (0.16 + crash * 0.84) * (0.28 + xx * 0.72);
       return {
         kind: "ocean",
         intensity: swell,
         rumble: rumble,
         foam: foam,
-        rumbleCut: 140 + (1 - xx) * 260 + yy * 90,
-        washCut: 280 + xx * 220 + yy * 160,
+        rumbleCut: 320 + (1 - xx) * 180 + yy * 90,
+        washCut: 520 + xx * 260 + yy * 180,
         foamCut: 1600 + xx * 4800 + yy * 900,
         shimmer: Math.round(xx * 100),
         label: (yy < 0.28 ? "Receded" : yy > 0.72 ? "Crash" : "Swell") + " " + Math.round(swell * 100) + "% · " + (xx < 0.4 ? "Offshore" : xx > 0.7 ? "Foam" : "Shore") + " " + Math.round(xx * 100) + "%",
       };
     }
-    const intensity = 0.16 + yy * 0.84;
+    const intensity = 0.4 + yy * 0.6;
     return {
       kind: "wind",
       intensity: intensity,
-      gustA: 240 + yy * 420 + xx * 280,
-      gustB: 520 + yy * 760 + xx * 980,
-      leaf: (0.05 + yy * 0.28) * (0.12 + xx * 0.88),
+      gustA: 480 + yy * 360 + xx * 260,
+      gustB: 820 + yy * 680 + xx * 900,
+      leaf: (0.12 + yy * 0.28) * (0.22 + xx * 0.78),
       woodland: intensity * (0.92 - xx * 0.42),
       leafCut: 2800 + xx * 4200 + yy * 800,
       shimmer: Math.round(xx * 100),
@@ -511,32 +545,32 @@
     const vocal = isVocalChoirVoice(voice);
     const nature = isNatureVoice(voice);
     const historic = isHistoricVoice(voice);
-    let minCut = goa ? 160 : vocal ? 780 : nature ? 420 : historic ? 280 : 210;
+    let minCut = goa ? 640 : vocal ? 780 : nature ? 620 : historic ? 700 : 620;
     let maxCut = goa ? 4800 : vocal ? 5600 : nature ? 7800 : historic ? 5400 : 6200;
     let qBase = goa ? 1.4 : vocal || nature ? 0.62 : historic ? 0.78 : 0.72;
     let qSpan = goa ? 16 : vocal || nature ? 3.2 : historic ? 4.6 : 7.4;
     if (voice === "house-trance") {
-      minCut = 180;
+      minCut = 620;
       maxCut = 5400;
       qBase = 1.15;
       qSpan = 9.5;
     } else if (voice === "progressive-edm") {
-      minCut = 220;
+      minCut = 640;
       maxCut = 7200;
       qBase = 0.85;
       qSpan = 6.4;
     } else if (voice === "deep-house") {
-      minCut = 240;
+      minCut = 560;
       maxCut = 2800;
       qBase = 0.55;
       qSpan = 2.4;
     } else if (voice === "electro-edm") {
-      minCut = 340;
-      maxCut = 1680;
+      minCut = 700;
+      maxCut = 2200;
       qBase = 2.1;
       qSpan = 6.2;
     } else if (voice === "future-bass") {
-      minCut = 160;
+      minCut = 600;
       maxCut = 8200;
       qBase = 0.85;
       qSpan = 6.6;
@@ -546,13 +580,13 @@
       qBase = 0.55;
       qSpan = 1.4;
     } else if (voice === "ondes-martenot") {
-      minCut = 620;
+      minCut = 720;
       maxCut = 2800;
       qBase = 0.85;
       qSpan = 2.8;
     } else if (voice === "trautonium") {
-      minCut = 340;
-      maxCut = 2600;
+      minCut = 640;
+      maxCut = 2800;
       qBase = 1.6;
       qSpan = 6.4;
     } else if (voice === "glass-armonica") {
@@ -647,6 +681,8 @@
     ROOT_MIN,
     ROOT_MAX,
     DEFAULT_ROOT,
+    PAD_OUTPUT_GAIN,
+    LOW_Y_BOOST_DB,
     MAX_CURVE_POINTS,
     WAVE_SLOT_COUNT,
     WAVE_TRACK_IDS,
@@ -669,6 +705,11 @@
     restoreAmbientState,
     yToMidi,
     mappedMidi,
+    soundingMidi,
+    voiceRegisterOffset,
+    lowPitchLoudnessGain,
+    voicePadMakeup,
+    padOutputGain,
     xToFilter,
     isVocalChoirVoice,
     isNatureVoice,
