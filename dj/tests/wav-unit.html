@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DJ WAV unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/wav.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      const ctx = new OfflineAudioContext(2, 44100, 44100);
+      const buffer = ctx.createBuffer(2, 44100, 44100);
+      for (let c = 0; c < 2; c++) {
+        const data = buffer.getChannelData(c);
+        for (let i = 0; i < data.length; i++) data[i] = Math.sin(i / 20) * 0.4;
+      }
+      const encoded = DjWav.encodeWav(buffer, { normalize: true });
+      assert("encodeWav returns a WAV blob", encoded.blob && encoded.blob.type === "audio/wav", encoded.blob && encoded.blob.type);
+      assert("normalized WAV peak is near 0.89", encoded.outPeak > 0.85 && encoded.outPeak <= 0.9, String(encoded.outPeak));
+      const info = DjWav.inspectWav(encoded.buffer);
+      assert("WAV header is 16-bit PCM stereo", info.ok && info.channels === 2 && info.bits === 16 && info.sampleRate === 44100, JSON.stringify(info));
+      assert("WAV duration is about 1 second", Math.abs(info.duration - 1) < 0.01, String(info.duration));
+
+      const raw = DjWav.encodeWav(buffer, { normalize: false });
+      assert("un-normalized encode keeps original peak", Math.abs(raw.peak - 0.4) < 0.01, String(raw.peak));
+
+      const left = [new Float32Array([0.1, 0.2]), new Float32Array([0.3])];
+      const right = [new Float32Array([0.4, 0.5]), new Float32Array([0.6])];
+      const live = new AudioContext();
+      const joined = DjWav.interleaveToBuffer(live, left, right, 44100);
+      assert("interleave builds a 3-sample stereo buffer", joined.length === 3 && joined.numberOfChannels === 2, String(joined.length));
+      assert("interleave keeps left and right samples", Math.abs(joined.getChannelData(0)[2] - 0.3) < 0.0001 && Math.abs(joined.getChannelData(1)[0] - 0.4) < 0.0001, "");
+      await live.close();
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async wav tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

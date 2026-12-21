@@ -17,6 +17,7 @@ An arthritis-friendly, recording-engineer-style multi-track console for shaping 
 - Ambient Wave voices grouped as Pads, Trance & EDM, Human Choir, Historic, and Nature: Warm Organ, Analog Synth, Lush Pad, Ambient Strings, Space Choir, Goa Trance, House Trance, Progressive EDM, Deep House, Electro EDM, Future Bass, Harmonizing Trio, Small Choir, Large Choir, Theremin, Ondes Martenot, Trautonium, Glass Armonica, Mellotron, Wind in Leaves, and Ocean Waves on a glowing XY square. Drag up/down for seamless pitch waves, choir glides, Historic instrument glides, wind gusts, or ocean swell-and-recede. Drag left/right for analog filter shimmer, club filter sweeps, Future Bass wobble depth, human choir vowels from oo to oh to ah to eh, Theremin volume and hand-vibrato, Ondes Martenot Palme / Metallic shimmer, Trautonium reed-to-noir formants, Glass Armonica crystal overtones, Mellotron flute-to-strings morph, woodland-to-leaf wind, or offshore rumble to shoreline foam. Hold Tone, Smooth vs Scale Glide, optional Trance Pulse locked to Master BPM, and Record Wave loops of 2, 4, or 8 bars that replay with the mix
 - Live Mixdown: record a 41s, 70s, or Free Run fader performance, replay it with Play Automated Mix, save it with the custom mix, and export the exact slider ride to WAV
 - Import WAV/MP3 files onto any track or as an added custom track
+- DJ / Imported Audio track with one-tap import from DJ Studio at `../dj/`, plus Send to DJ Studio from mix export and Live Mixdown
 - Large volume faders, per-track BPM, mute/solo, and live VU meters
 - Desktop / PC layout fills a widescreen monitor, with every Mixing Desk channel in one horizontal console row and tall vertical faders
 - Master BPM Sync Lock at 120 BPM, with per-track unlock
@@ -32,7 +33,7 @@ python3 -m http.server 4173
 
 Open [http://127.0.0.1:4173](http://127.0.0.1:4173) and press **Play**.
 
-The mixer itself lives in this `mixer/` folder. From the repository root, open [http://127.0.0.1:4173/mixer/](http://127.0.0.1:4173/mixer/).
+The mixer itself lives in this `mixer/` folder. From the repository root, open [http://127.0.0.1:4173/mixer/](http://127.0.0.1:4173/mixer/). DJ Studio lives at [http://127.0.0.1:4173/dj/](http://127.0.0.1:4173/dj/).
 
 ## Notes
 

@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DJ deck and crossfader unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/synth.js"></script>
+  <script src="../js/wav.js"></script>
+  <script src="../js/engine.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    function sleep(ms) {
+      return new Promise((resolve) => setTimeout(resolve, ms));
+    }
+
+    function mockContextState(ctx, initial) {
+      let current = initial;
+      Object.defineProperty(ctx, "state", {
+        configurable: true,
+        get() { return current; },
+      });
+      const originalResume = ctx.resume.bind(ctx);
+      let resumeCalls = 0;
+      ctx.resume = function () {
+        resumeCalls += 1;
+        current = "running";
+        return originalResume().catch(() => {});
+      };
+      return {
+        resumeCalls: () => resumeCalls,
+        setState: (next) => { current = next; },
+      };
+    }
+
+    async function finish() {
+      const engine = new DjEngine();
+      assert("engine exposes unlockAudioSync", typeof engine.unlockAudioSync === "function", "");
+      const session = { type: "auto" };
+      try {
+        Object.defineProperty(navigator, "audioSession", {
+          configurable: true,
+          get() { return session; },
+        });
+      } catch (e) {
+        navigator.audioSession = session;
+      }
+
+      engine.unlockAudioSync();
+      assert("unlockAudioSync creates an AudioContext", !!engine.ctx, String(engine.ctx && engine.ctx.state));
+      assert("unlockAudioSync builds the live graph", !!(engine.graph && engine.graph.master && engine.graph.decks.A), "");
+      assert("unlockAudioSync sets navigator.audioSession.type to playback", session.type === "playback", session.type);
+
+      const interrupted = mockContextState(engine.ctx, "interrupted");
+      engine.unlockAudioSync();
+      assert("unlockAudioSync resumes an interrupted AudioContext", interrupted.resumeCalls() >= 1 && engine.ctx.state === "running", JSON.stringify({ calls: interrupted.resumeCalls(), state: engine.ctx.state }));
+
+      const center = DjAudio.equalPower(0.5);
+      assert("equal-power center is about 0.707 on both decks", Math.abs(center.a - Math.SQRT1_2) < 0.001 && Math.abs(center.b - Math.SQRT1_2) < 0.001, JSON.stringify(center));
+      const left = DjAudio.equalPower(0);
+      assert("crossfader full A silences B", left.a > 0.99 && left.b < 0.01, JSON.stringify(left));
+      const right = DjAudio.equalPower(1);
+      assert("crossfader full B silences A", right.b > 0.99 && right.a < 0.01, JSON.stringify(right));
+
+      await engine.loadLibraryOnDeck("A", "houseFour");
+      await engine.loadLibraryOnDeck("B", "deepHouseBass");
+      assert("Deck A loaded the house loop", engine.decks.A.buffer && engine.decks.A.name.indexOf("House") >= 0, engine.decks.A.name);
+      assert("Deck B loaded the deep house bass", engine.decks.B.buffer && engine.decks.B.libraryId === "deepHouseBass", engine.decks.B.libraryId);
+
+      engine.crossfader = 0;
+      engine.applyMix();
+      await sleep(220);
+      assert("full-A crossfader raises deck A gain", engine.graph.decks.A.xf.gain.value > 0.9, String(engine.graph.decks.A.xf.gain.value));
+      assert("full-A crossfader lowers deck B gain", engine.graph.decks.B.xf.gain.value < 0.1, String(engine.graph.decks.B.xf.gain.value));
+
+      engine.crossfader = 1;
+      engine.applyMix();
+      await sleep(220);
+      assert("full-B crossfader raises deck B gain", engine.graph.decks.B.xf.gain.value > 0.9, String(engine.graph.decks.B.xf.gain.value));
+
+      await engine.playDeck("A");
+      await sleep(80);
+      assert("Deck A reports playing", engine.decks.A.playing === true, String(engine.decks.A.playing));
+      const pos = engine.deckElapsed(engine.decks.A);
+      assert("Deck A playhead advances", pos > 0.02, String(pos));
+      engine.pauseDeck("A");
+      assert("pauseDeck stops Deck A", engine.decks.A.playing === false, "");
+
+      engine.setMasterBpm(100);
+      engine.decks.A.sync = true;
+      engine.decks.A.rate = 1;
+      assert("synced deck rate follows Master BPM", Math.abs(engine.deckPlaybackRate(engine.decks.A) - (100 / 120)) < 0.001, String(engine.deckPlaybackRate(engine.decks.A)));
+
+      await engine.togglePad("houseFour");
+      assert("looping pad latches on", !!engine.padLoops.houseFour, Object.keys(engine.padLoops).join(","));
+      await engine.togglePad("kickPunch");
+      engine.stopAllPads();
+      assert("All Pads Stop clears looping pads", Object.keys(engine.padLoops).length === 0, Object.keys(engine.padLoops).join(","));
+
+      engine.tapTimes = [1000, 1500, 2000];
+      const originalNow = performance.now;
+      performance.now = () => 2500;
+      const tapped = engine.tapTempo();
+      performance.now = originalNow;
+      assert("tap tempo stays inside 60-180 BPM", tapped >= 60 && tapped <= 180, String(tapped));
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async deck tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

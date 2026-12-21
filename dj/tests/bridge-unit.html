@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DJ / Mixer IndexedDB bridge unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/bridge.js"></script>
+  <script src="../js/wav.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      const B = StudioAudioBridge;
+      await B.clearAll();
+      const ctx = new OfflineAudioContext(2, 22050, 44100);
+      const buffer = ctx.createBuffer(2, 22050, 44100);
+      const encoded = DjWav.encodeWav(buffer, { normalize: false });
+
+      const toMixer = await B.putToMixer({ name: "DJ Mix Test", blob: encoded.blob, duration: 0.5, source: "dj-studio" });
+      const toDj = await B.putToDj({ name: "Mixer Mix Test", blob: encoded.blob, duration: 0.5, source: "studio-mixer" });
+      assert("putToMixer stores a clip id", !!toMixer.id, JSON.stringify(toMixer.id));
+      assert("putToDj stores a clip id", !!toDj.id, JSON.stringify(toDj.id));
+
+      const mixerList = await B.listToMixer();
+      const djList = await B.listToDj();
+      assert("mixer inbox lists the DJ recording", mixerList.length === 1 && mixerList[0].name === "DJ Mix Test", JSON.stringify(mixerList.map((c) => c.name)));
+      assert("DJ inbox lists the mixer export", djList.length === 1 && djList[0].name === "Mixer Mix Test", JSON.stringify(djList.map((c) => c.name)));
+
+      const peeked = await B.peekLatest("to-mixer");
+      assert("peekLatest returns the waiting DJ clip", peeked && peeked.id === toMixer.id, peeked && peeked.id);
+      const fetched = await B.getClip(toDj.id);
+      assert("getClip returns the stored blob", fetched && fetched.blob && fetched.blob.size > 44, fetched && fetched.blob && String(fetched.blob.size));
+
+      const file = B.clipToFile(fetched);
+      assert("clipToFile produces a named audio file", file && /\.wav$/i.test(file.name || ""), file && file.name);
+
+      await B.removeClip(toMixer.id);
+      assert("removeClip clears the mixer inbox", (await B.listToMixer()).length === 0, "");
+      await B.clearDirection("to-dj");
+      assert("clearDirection empties the DJ inbox", (await B.listToDj()).length === 0, "");
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async bridge tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

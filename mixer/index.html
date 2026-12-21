@@ -17,6 +17,7 @@
         <p class="lede">Shape original soundtracks for basketball photo slideshows. One beat every 0.50 seconds at 120 BPM.</p>
       </div>
       <div class="top-status" aria-live="polite">
+        <a class="btn nav-link" id="djStudioLink" href="../dj/">DJ Studio</a>
         <div class="status-chip" id="playStateChip">Stopped</div>
         <div class="status-chip gold" id="masterBpmChip">120 BPM</div>
       </div>
@@ -291,6 +292,7 @@
           <button type="button" class="btn" id="btnStopMixdown">Stop Mixdown</button>
           <button type="button" class="btn toggle" id="btnPlayAutomated" aria-pressed="false">Play Automated Mix</button>
           <button type="button" class="btn" id="btnExportMixdown">Export Live Mixdown to WAV</button>
+          <button type="button" class="btn" id="btnSendMixdownToDj">Send to DJ Studio</button>
           <button type="button" class="btn" id="btnClearMixdown">Clear Mixdown</button>
         </div>
         <div class="mixdown-readouts">
@@ -308,6 +310,17 @@
     </section>
 
     <section class="utility-bar">
+      <div class="utility-card" id="djImportCard">
+        <h2>DJ / Imported Audio</h2>
+        <p class="hint">Load a WAV or MP3 from this device, or one-tap import a recording sent from DJ Studio. The imported track plays with the mix and is captured in Live Mixdown and WAV export.</p>
+        <div class="dj-import-badge" id="djImportBadge" hidden>A DJ Studio recording is waiting</div>
+        <div class="seq-toolbar">
+          <button type="button" class="btn play" id="btnImportDjClip">Import DJ Recording</button>
+          <button type="button" class="btn" id="btnImportDjFile">Import Audio File</button>
+          <button type="button" class="btn" id="btnClearDjImport">Clear / Replace</button>
+        </div>
+        <p class="hint" id="djImportStatus">No DJ or imported audio loaded yet.</p>
+      </div>
       <div class="utility-card">
         <h2>Custom stems</h2>
         <p class="hint">Load your own WAV or MP3 onto a track, or add a new custom track. Imported files follow that track’s BPM (120 = original speed).</p>
@@ -337,6 +350,7 @@
           <button type="button" class="btn duration" data-duration="70" id="dur70">70s Extended Cut</button>
         </div>
         <button type="button" class="btn play wide" id="btnExport">Export Mix to WAV</button>
+        <button type="button" class="btn wide" id="btnSendMixToDj">Send to DJ Studio</button>
         <p class="hint" id="exportStatus"></p>
       </div>
     </section>
@@ -353,6 +367,7 @@
   <script src="js/mixdown.js"></script>
   <script src="js/voicebeat.js"></script>
   <script src="js/engine.js"></script>
+  <script src="js/djbridge.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

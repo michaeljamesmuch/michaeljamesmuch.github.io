@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DJ synth unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/synth.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      const S = DjSynth;
+      assert("library has 8 beat loops", S.bankItems("beats").length === 8, String(S.bankItems("beats").length));
+      assert("library has 6 bass/melodic loops", S.bankItems("bass").length === 6, String(S.bankItems("bass").length));
+      assert("library has 8 FX one-shots", S.bankItems("fx").length === 8, String(S.bankItems("fx").length));
+      assert("library has 8 hit one-shots", S.bankItems("hits").length === 8, String(S.bankItems("hits").length));
+      assert("house loop is marked looping", S.itemById("houseFour").loop === true, "");
+      assert("laser zap is a one-shot", S.itemById("laserZap").loop === false, "");
+
+      const ids = ["houseFour", "goaAcid", "kickPunch", "airhorn", "choirSwell", "riser"];
+      for (const id of ids) {
+        const rendered = await S.renderItem(id, 44100);
+        const stats = S.bufferStats(rendered.buffer);
+        const hp = await S.highpassRms(rendered.buffer, 300);
+        assert(id + " renders a stereo buffer", rendered.buffer.numberOfChannels === 2 && rendered.buffer.length > 1000, JSON.stringify({ ch: rendered.buffer.numberOfChannels, len: rendered.buffer.length }));
+        assert(id + " is non-silent", stats.rms > 0.01 && stats.peak > 0.05, JSON.stringify(stats));
+        assert(id + " keeps upper-mid energy for iPhone speakers", hp.rms > 0.004, JSON.stringify(hp));
+        assert(id + " does not hard-clip", stats.peak <= 1.001, JSON.stringify(stats));
+      }
+
+      const house = await S.renderItem("houseFour", 44100);
+      assert("house loop is about 2 bars at 120 BPM", Math.abs(house.buffer.duration - 4) < 0.05, String(house.buffer.duration));
+      assert("native BPM is 120", S.NATIVE_BPM === 120, String(S.NATIVE_BPM));
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async synth tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

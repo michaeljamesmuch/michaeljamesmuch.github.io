@@ -117,7 +117,14 @@
     btnStopMixdown: document.getElementById("btnStopMixdown"),
     btnPlayAutomated: document.getElementById("btnPlayAutomated"),
     btnExportMixdown: document.getElementById("btnExportMixdown"),
+    btnSendMixdownToDj: document.getElementById("btnSendMixdownToDj"),
     btnClearMixdown: document.getElementById("btnClearMixdown"),
+    btnSendMixToDj: document.getElementById("btnSendMixToDj"),
+    btnImportDjClip: document.getElementById("btnImportDjClip"),
+    btnImportDjFile: document.getElementById("btnImportDjFile"),
+    btnClearDjImport: document.getElementById("btnClearDjImport"),
+    djImportBadge: document.getElementById("djImportBadge"),
+    djImportStatus: document.getElementById("djImportStatus"),
     mixdownClock: document.getElementById("mixdownClock"),
     mixdownProgress: document.getElementById("mixdownProgress"),
     mixdownStatus: document.getElementById("mixdownStatus"),
@@ -254,7 +261,7 @@
     const seq = !!track.sequencer;
     const pct = Math.round(track.volume * 100);
     return `
-      <article class="channel${track.custom ? " custom" : ""}${seq ? " sequencer" : ""}${isAmbientWaveTrackId(track.id) ? " ambient" : ""}" data-track="${track.id}">
+      <article class="channel${track.custom ? " custom" : ""}${seq ? " sequencer" : ""}${isAmbientWaveTrackId(track.id) ? " ambient" : ""}${track.id === "djImport" ? " dj-import" : ""}" data-track="${track.id}">
         <div class="channel-accent" style="background:${track.color}"></div>
         <div class="channel-head">
           <h3>${track.name}</h3>
@@ -308,7 +315,13 @@
           <button type="button" class="btn mute${track.mute ? " on" : ""}" data-mute="${track.id}" aria-pressed="${track.mute}">M</button>
           <button type="button" class="btn solo${track.solo ? " on" : ""}" data-solo="${track.id}" aria-pressed="${track.solo}">S</button>
         </div>
-        ${isAmbientWaveTrackId(track.id) ? `<p class="file-name">${slotHasRecording(engine.ambientSlots[StudioAmbient.waveSlotIndexFromTrackId(track.id)]) ? "Playing this recorded Ambient Wave slot" : "Record a wave on this slot to hear it in the mix"}</p>` : seq ? `<p class="file-name">Playing your sequenced pattern</p>` : `
+        ${isAmbientWaveTrackId(track.id) ? `<p class="file-name">${slotHasRecording(engine.ambientSlots[StudioAmbient.waveSlotIndexFromTrackId(track.id)]) ? "Playing this recorded Ambient Wave slot" : "Record a wave on this slot to hear it in the mix"}</p>` : seq ? `<p class="file-name">Playing your sequenced pattern</p>` : track.id === "djImport" ? `
+        <div class="file-row">
+          <button type="button" class="btn" data-import="${track.id}">Load WAV/MP3</button>
+          <button type="button" class="btn" id="btnChannelImportDj">Import DJ Recording</button>
+          <button type="button" class="btn" data-clear-dj="${track.id}">Clear / Replace</button>
+        </div>
+        <p class="file-name">${track.fileName ? "Loaded: " + track.fileName : "No DJ or imported audio yet"}</p>` : `
         <div class="file-row">
           <button type="button" class="btn" data-import="${track.id}">Load WAV/MP3</button>
           ${track.custom ? "" : `<button type="button" class="btn" data-synth="${track.id}">Use Synth</button>`}
@@ -528,6 +541,13 @@
         renderChannels();
       });
     });
+    els.channelRack.querySelectorAll("[data-clear-dj]").forEach((el) => {
+      el.addEventListener("click", () => clearDjImport());
+    });
+    const channelImportDj = document.getElementById("btnChannelImportDj");
+    if (channelImportDj) {
+      channelImportDj.addEventListener("click", () => importWaitingDjClip());
+    }
   }
 
   function currentAssignTargets() {
@@ -1276,6 +1296,7 @@
     try {
       await engine.loadFileOnTrack(pendingTrackId, file);
       renderChannels();
+      if (pendingTrackId === "djImport") refreshDjImportUi();
     } catch (err) {
       alert("Could not load that audio file. Please try a WAV or MP3.");
     }
@@ -1329,6 +1350,63 @@
   }
   els.dur41.addEventListener("click", () => setDuration(41));
   els.dur70.addEventListener("click", () => setDuration(70));
+
+  async function sendRenderedMixToDj(duration, mixdown) {
+    const result = await engine.renderWav(duration, mixdown ? { mixdown: true } : undefined);
+    await StudioAudioBridge.putToDj({
+      name: mixdown ? "Studio Mixer Live Mixdown" : "Studio Mixer Mix",
+      blob: result.blob,
+      duration: result.duration,
+      source: "studio-mixer",
+    });
+    return result;
+  }
+
+  async function refreshDjImportUi() {
+    const track = engine.tracks.find((t) => t.id === "djImport");
+    let waiting = null;
+    try {
+      waiting = window.StudioAudioBridge ? await StudioAudioBridge.peekLatest("to-mixer") : null;
+    } catch (e) {
+      waiting = null;
+    }
+    if (els.djImportBadge) els.djImportBadge.hidden = !waiting;
+    if (els.btnImportDjClip) {
+      els.btnImportDjClip.textContent = waiting ? "Import DJ Recording · Waiting" : "Import DJ Recording";
+      els.btnImportDjClip.classList.toggle("on", !!waiting);
+    }
+    if (els.djImportStatus) {
+      if (track && track.fileName) els.djImportStatus.textContent = "Loaded “" + track.fileName + "” on the DJ / Imported Audio channel.";
+      else if (waiting) els.djImportStatus.textContent = "A DJ Studio recording is waiting. Tap Import DJ Recording.";
+      else els.djImportStatus.textContent = "No DJ or imported audio loaded yet.";
+    }
+  }
+
+  async function importWaitingDjClip() {
+    if (!window.StudioAudioBridge) {
+      if (els.djImportStatus) els.djImportStatus.textContent = "The DJ bridge is not available in this browser.";
+      return;
+    }
+    const clip = await StudioAudioBridge.peekLatest("to-mixer");
+    if (!clip) {
+      if (els.djImportStatus) els.djImportStatus.textContent = "No DJ Studio recording is waiting. Record a set in DJ Studio and tap Send to Studio Mixer.";
+      return;
+    }
+    try {
+      await engine.loadBlobOnTrack("djImport", clip.blob, clip.name);
+      await StudioAudioBridge.removeClip(clip.id);
+      renderChannels();
+      await refreshDjImportUi();
+    } catch (err) {
+      if (els.djImportStatus) els.djImportStatus.textContent = "Could not import that DJ recording. Try a WAV file instead.";
+    }
+  }
+
+  function clearDjImport() {
+    engine.clearImportedTrack("djImport");
+    renderChannels();
+    refreshDjImportUi();
+  }
 
   els.btnExport.addEventListener("click", async () => {
     els.exportStatus.textContent = "Rendering your mix…";
@@ -1957,6 +2035,60 @@
     }
   });
 
+  if (els.btnSendMixToDj) {
+    els.btnSendMixToDj.addEventListener("click", async () => {
+      els.exportStatus.textContent = "Rendering your mix for DJ Studio…";
+      els.btnSendMixToDj.disabled = true;
+      try {
+        const result = await sendRenderedMixToDj(engine.exportDuration, !!(engine.mixdown.recorded && engine.mixdown.playAutomated));
+        els.exportStatus.textContent = "Sent a " + result.duration.toFixed(1) + "s mix to DJ Studio. Open DJ Studio and tap Load Mixer / DJ Clip.";
+      } catch (err) {
+        console.error(err);
+        els.exportStatus.textContent = "Could not send the mix to DJ Studio. Try again after pressing Play once.";
+      } finally {
+        els.btnSendMixToDj.disabled = false;
+      }
+    });
+  }
+
+  if (els.btnSendMixdownToDj) {
+    els.btnSendMixdownToDj.addEventListener("click", async () => {
+      if (!engine.mixdown.recorded) {
+        els.mixdownStatus.textContent = "Record a Live Mixdown first, then send it to DJ Studio.";
+        return;
+      }
+      const duration = engine.mixdown.durationMode || engine.mixdown.durationSec || engine.exportDuration;
+      els.mixdownStatus.textContent = "Rendering your Live Mixdown for DJ Studio…";
+      els.btnSendMixdownToDj.disabled = true;
+      try {
+        const prev = engine.mixdown.playAutomated;
+        engine.mixdown.playAutomated = true;
+        const result = await sendRenderedMixToDj(duration, true);
+        engine.mixdown.playAutomated = prev || true;
+        els.mixdownStatus.textContent = "Sent a " + result.duration.toFixed(1) + "s Live Mixdown to DJ Studio.";
+        updateMixdownChrome();
+      } catch (err) {
+        console.error(err);
+        els.mixdownStatus.textContent = "Could not send the Live Mixdown to DJ Studio.";
+      } finally {
+        els.btnSendMixdownToDj.disabled = false;
+      }
+    });
+  }
+
+  if (els.btnImportDjClip) els.btnImportDjClip.addEventListener("click", () => importWaitingDjClip());
+  if (els.btnImportDjFile) {
+    els.btnImportDjFile.addEventListener("click", () => {
+      pendingTrackId = "djImport";
+      els.hiddenFile.value = "";
+      els.hiddenFile.click();
+    });
+  }
+  if (els.btnClearDjImport) els.btnClearDjImport.addEventListener("click", () => clearDjImport());
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") refreshDjImportUi();
+  });
+
   fillSelects();
   renderAssignButtons();
   renderPresets();
@@ -1969,6 +2101,7 @@
   syncMasterControls();
   refreshSavedSelect();
   updateTransportUi();
+  refreshDjImportUi();
 
   window.StudioMixer = {
     engine,
@@ -2082,5 +2215,9 @@
       updateMixdownChrome();
     },
     exportMixdownWav: (sec) => engine.renderWav(sec || engine.mixdown.durationSec || engine.exportDuration, { mixdown: true }),
+    importWaitingDjClip,
+    clearDjImport,
+    refreshDjImportUi,
+    sendRenderedMixToDj,
   };
 })();
