@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Studio Mixer DJ import unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/patterns.js"></script>
+  <script src="../js/ambient.js"></script>
+  <script src="../js/mixdown.js"></script>
+  <script src="../js/engine.js"></script>
+  <script src="../js/djbridge.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      const engine = new MixerEngine();
+      const track = engine.tracks.find((t) => t.id === "djImport");
+      assert("mixer builds a DJ / Imported Audio channel", !!track && track.name === "DJ / Imported Audio", track && track.name);
+      assert("DJ channel starts as an imported file track", track.custom === true && track.source === "file", JSON.stringify({ custom: track.custom, source: track.source }));
+
+      await StudioAudioBridge.clearAll();
+      await engine.ensureContext();
+      const buffer = engine.ctx.createBuffer(2, engine.ctx.sampleRate, engine.ctx.sampleRate);
+      for (let c = 0; c < 2; c++) {
+        const data = buffer.getChannelData(c);
+        for (let i = 0; i < data.length; i++) data[i] = Math.sin(i / 18) * 0.35;
+      }
+      const wav = encodeSimpleWav(buffer);
+      await StudioAudioBridge.putToMixer({ name: "Deck Take", blob: wav, duration: 1, source: "dj-studio" });
+      const waiting = await StudioAudioBridge.peekLatest("to-mixer");
+      assert("bridge exposes a waiting DJ recording", waiting && waiting.name === "Deck Take", waiting && waiting.name);
+
+      const file = StudioAudioBridge.clipToFile(waiting);
+      await engine.loadFileOnTrack("djImport", file);
+      assert("DJ channel loads the bridged WAV", engine.tracks.find((t) => t.id === "djImport").buffer && engine.tracks.find((t) => t.id === "djImport").fileName.indexOf("Deck") >= 0, engine.tracks.find((t) => t.id === "djImport").fileName);
+
+      engine.blankMix();
+      engine.tracks.forEach((t) => {
+        t.mute = t.id !== "djImport";
+        t.solo = false;
+        if (t.id === "djImport") t.volume = 0.9;
+      });
+      engine.masterVolume = 0.9;
+      const rendered = await engine.renderWav(1.2);
+      assert("WAV export includes the imported DJ audio", rendered.rms > 0.01 && rendered.peak > 0.05, JSON.stringify({ rms: rendered.rms, peak: rendered.peak }));
+
+      engine.clearImportedTrack("djImport");
+      assert("Clear / Replace empties the DJ channel", !engine.tracks.find((t) => t.id === "djImport").buffer && !engine.tracks.find((t) => t.id === "djImport").fileName, "");
+
+      const snap = engine.snapshot();
+      assert("snapshot keeps the DJ channel", snap.tracks.some((t) => t.id === "djImport"), snap.tracks.map((t) => t.id).join(","));
+
+      await StudioAudioBridge.clearAll();
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    function encodeSimpleWav(buffer) {
+      const channels = 2;
+      const length = buffer.length;
+      const dataSize = length * channels * 2;
+      const wav = new ArrayBuffer(44 + dataSize);
+      const view = new DataView(wav);
+      const write = (offset, str) => { for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i)); };
+      write(0, "RIFF");
+      view.setUint32(4, 36 + dataSize, true);
+      write(8, "WAVE");
+      write(12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, channels, true);
+      view.setUint32(24, buffer.sampleRate, true);
+      view.setUint32(28, buffer.sampleRate * channels * 2, true);
+      view.setUint16(32, channels * 2, true);
+      view.setUint16(34, 16, true);
+      write(36, "data");
+      view.setUint32(40, dataSize, true);
+      let offset = 44;
+      for (let i = 0; i < length; i++) {
+        for (let c = 0; c < channels; c++) {
+          let s = Math.max(-1, Math.min(1, buffer.getChannelData(c)[i]));
+          view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+          offset += 2;
+        }
+      }
+      return new Blob([wav], { type: "audio/wav" });
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async DJ import tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

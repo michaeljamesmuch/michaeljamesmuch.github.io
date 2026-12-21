@@ -2576,6 +2576,16 @@
         ambientTrack.locked = true;
         this.tracks.push(ambientTrack);
       }
+      const djTrack = defaultTrackState({
+        id: "djImport",
+        name: "DJ / Imported Audio",
+        role: "DJ Studio recording or imported WAV / MP3",
+        color: "#e0a23a",
+        custom: true,
+      });
+      djTrack.volume = 0.84;
+      djTrack.locked = true;
+      this.tracks.push(djTrack);
       this.sequencer = emptySequencer();
       this.mixdown = Mixdown.defaultMixdownState();
       this.mixdownRecording = false;
@@ -3274,6 +3284,27 @@
       track.source = "file";
       if (this.playing) this.restartFileSource(track);
       return track;
+    }
+
+    async loadBlobOnTrack(trackId, blob, fileName) {
+      const name = fileName || "imported-audio.wav";
+      let file = blob;
+      try {
+        file = new File([blob], name, { type: blob.type || "audio/wav" });
+      } catch (e) {
+        blob.name = name;
+        file = blob;
+      }
+      return this.loadFileOnTrack(trackId, file);
+    }
+
+    clearImportedTrack(trackId) {
+      const track = this.tracks.find((t) => t.id === trackId);
+      if (!track) return;
+      this.stopFileSource(track);
+      track.buffer = null;
+      track.fileName = "";
+      track.source = "file";
     }
 
     useSynth(trackId) {
