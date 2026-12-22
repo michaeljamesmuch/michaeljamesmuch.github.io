@@ -7,6 +7,7 @@
 <body>
   <pre id="results">running</pre>
   <script src="../../samples/orchestra.js"></script>
+  <script src="../../samples/vsco-full.js"></script>
   <script src="../js/patterns.js"></script>
   <script src="../js/ambient.js"></script>
   <script>
@@ -39,6 +40,8 @@
       assert("orchestra covers strings, woodwinds, brass, percussion, keys, and harp", needed.every((id) => manifest.instruments[id]), Object.keys(manifest.instruments).join(","));
       assert("violin section includes sustain, pizzicato, and spiccato", ["sustain", "pizzicato", "spiccato"].every((art) => manifest.instruments.violinSection.articulations[art]), Object.keys(manifest.instruments.violinSection.articulations).join(","));
       assert("flute includes sustain and staccato", manifest.instruments.flute.articulations.sustain && manifest.instruments.flute.articulations.staccato, "");
+      assert("full-library mapper reads violin B2 as MIDI 59", StudioVscoFull.pitchFor("violinSection", "sustain", "VlnEns_susVib_B2_v1.wav") === 59, "");
+      assert("mixer starts on the website orchestra subset", O.getLibraryStatus().mode === "web", JSON.stringify(O.getLibraryStatus()));
       assert("mixer lists recorded violin as a selectable voice", StudioPatterns.SEQ_VOICE_IDS.indexOf("recViolin") >= 0, StudioPatterns.SEQ_VOICE_IDS.join(","));
       assert("ambient pad lists recorded orchestra voices", StudioAmbient.AMBIENT_VOICE_IDS.indexOf("recAmbCello") >= 0, StudioAmbient.AMBIENT_VOICE_IDS.join(","));
 

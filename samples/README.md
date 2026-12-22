@@ -45,6 +45,16 @@ Articulations, where the library provides them:
 
 `orchestra.js` chooses the nearest recorded note, the closest velocity layer, and the next round-robin take. It pans sections across a stage, adds subtle timing and level variation, and can send the sound through the concert-hall impulse. Existing synthesized voices in the three apps are unchanged.
 
+## Full library on a Windows PC
+
+The complete VSCO 2 CE WAV library is about 3 GB and is **not** stored in this repository. On desktop Chrome or Edge, Studio Mixer, DJ Studio, and Song Studio show **Use Full Orchestra Library (PC)**. Choose `C:\Users\micha\Music\Orchestra Samples\VSCO-2-CE`, or the parent `Orchestra Samples` folder. The page scans the WAV files, maps them to the same recorded instruments, and then loads samples only when an instrument is used.
+
+The chosen folder handle is remembered in IndexedDB. If the browser asks for permission again, tap **Reconnect Full Orchestra Library (PC)**. If the full library is not loaded, or a full-library file cannot be read, the apps fall back to the website MP3 subset.
+
+iPhone and Safari keep the existing website subset. The folder button stays hidden where `showDirectoryPicker` is unavailable.
+
+`vsco-full.js` maps VSCO filenames with the official SFZ pitch centers: most section and wind names sit one octave below concert MIDI, while harp and solo-violin arco/pizzicato names already match concert pitch.
+
 ## Limitations
 
 - Notes between recorded pitches are shifted from the nearest sample, so extreme stretches can sound less natural.

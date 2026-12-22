@@ -7,6 +7,7 @@
 <body>
   <pre id="results">running</pre>
   <script src="../../samples/orchestra.js"></script>
+  <script src="../../samples/vsco-full.js"></script>
   <script src="../js/synth.js"></script>
   <script>
     const results = [];
@@ -19,6 +20,8 @@
       assert("orchestra bank is available", S.BANKS.some((bank) => bank.id === "orchestra"), S.BANKS.map((b) => b.id).join(","));
       assert("existing beat bank still has 8 loops", S.bankItems("beats").length === 8, String(S.bankItems("beats").length));
       assert("orchestra bank has recorded hits and swells", S.bankItems("orchestra").length >= 6, String(S.bankItems("orchestra").length));
+      assert("DJ mapper classifies a crash WAV from the full library", StudioVscoFull.classifyPath("Percussion/cymbal-crash1_ff_rr1.wav").id === "crash", "");
+      assert("DJ starts on the website orchestra subset", StudioOrchestra.getLibraryStatus().mode === "web", JSON.stringify(StudioOrchestra.getLibraryStatus()));
       const ids = ["orchTimpani", "orchCrash", "orchHornStab", "orchStrings"];
       for (const id of ids) {
         const rendered = await S.renderItem(id, 44100);

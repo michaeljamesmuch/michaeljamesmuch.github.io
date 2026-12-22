@@ -7,6 +7,7 @@
 <body>
   <pre id="results">running</pre>
   <script src="../../samples/orchestra.js"></script>
+  <script src="../../samples/vsco-full.js"></script>
   <script src="../js/compose.js"></script>
   <script src="../js/synth.js"></script>
   <script>
@@ -21,6 +22,8 @@
       assert("cinematic songs choose recorded string chords", song.layers.chords.instrument === "recStrings", song.layers.chords.instrument);
       assert("cinematic songs choose recorded double bass", song.layers.bass.instrument === "recBass", song.layers.bass.instrument);
       assert("melody list includes recorded flute", SongCompose.INSTRUMENTS.melody.some((item) => item.id === "recFlute"), "");
+      assert("Song Studio mapper reads harp C5 as concert MIDI 72", StudioVscoFull.pitchFor("harp", "sustain", "KSHarp_C5_mf.wav") === 72, "");
+      assert("Song Studio starts on the website orchestra subset", StudioOrchestra.getLibraryStatus().mode === "web", JSON.stringify(StudioOrchestra.getLibraryStatus()));
       const rendered = await SongSynth.renderSong(song, { duration: 4 });
       const stats = SongWavStats(rendered);
       assert("cinematic recorded song renders non-silent audio", stats.rms > 0.008 && stats.peak > 0.03, JSON.stringify(stats));

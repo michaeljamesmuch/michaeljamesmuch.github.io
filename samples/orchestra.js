@@ -52,14 +52,20 @@
   const state = {
     baseUrl: null,
     manifest: null,
+    webManifest: null,
     manifestPromise: null,
     raw: {},
     decoded: typeof WeakMap === "function" ? new WeakMap() : null,
+    decodedFallback: {},
     loading: {},
     rr: {},
     reverbAmount: 0.28,
     articulation: "auto",
     humanize: true,
+    libraryMode: "web",
+    fullHandles: {},
+    fullInstrumentCount: 0,
+    fallbackInstruments: {},
   };
 
   function samplesBase() {
@@ -95,14 +101,16 @@
       if (!res.ok) throw new Error("Could not load orchestra manifest");
       return res.json();
     }).then((json) => {
-      state.manifest = json;
-      return json;
+      state.webManifest = json;
+      if (state.libraryMode !== "full") state.manifest = json;
+      return state.manifest;
     });
     return state.manifestPromise;
   }
 
   function decodedMap(ctx) {
-    if (!state.decoded) return {};
+    if (!ctx) return state.decodedFallback;
+    if (!state.decoded) return state.decodedFallback;
     let map = state.decoded.get(ctx);
     if (!map) {
       map = {};
@@ -111,8 +119,28 @@
     return map;
   }
 
+  function clearSampleCaches() {
+    state.raw = {};
+    state.loading = {};
+    state.decodedFallback = {};
+    state.decoded = typeof WeakMap === "function" ? new WeakMap() : null;
+    state.fallbackInstruments = {};
+  }
+
+  function isFullFile(rel) {
+    return String(rel || "").indexOf("full:") === 0;
+  }
+
   async function fetchRaw(rel) {
     if (state.raw[rel]) return state.raw[rel];
+    if (isFullFile(rel)) {
+      const handle = state.fullHandles[rel];
+      if (!handle) throw new Error("Missing sample " + rel);
+      const Full = global.StudioVscoFull;
+      const buf = Full && Full.readFileHandle ? await Full.readFileHandle(handle) : await (await handle.getFile()).arrayBuffer();
+      state.raw[rel] = buf;
+      return buf;
+    }
     const res = await fetch(samplesBase() + "vsco/" + rel.split("/").map(encodeURIComponent).join("/"));
     if (!res.ok) throw new Error("Missing sample " + rel);
     const buf = await res.arrayBuffer();
@@ -138,20 +166,44 @@
     return files;
   }
 
-  async function ensureInstrument(voiceOrId, ctx) {
-    const id = instrumentId(voiceOrId) || voiceOrId;
-    const manifest = await loadManifest();
-    const inst = manifest.instruments[id];
-    if (!inst) return null;
-    if (state.loading[id]) await state.loading[id];
+  async function loadInstrumentFiles(inst, ctx) {
     const files = instrumentFiles(inst);
-    state.loading[id] = Promise.all(files.map((file) => fetchRaw(file).then((raw) => {
+    await Promise.all(files.map((file) => fetchRaw(file).then((raw) => {
       if (!ctx) return raw;
       return decodeRel(ctx, file);
     })));
-    await state.loading[id];
-    delete state.loading[id];
     return inst;
+  }
+
+  async function fallbackInstrumentToWeb(id) {
+    await loadManifest();
+    const webInst = state.webManifest && state.webManifest.instruments[id];
+    if (!webInst || !state.manifest) return null;
+    state.manifest.instruments[id] = webInst;
+    state.fallbackInstruments[id] = true;
+    return webInst;
+  }
+
+  async function ensureInstrument(voiceOrId, ctx) {
+    const id = instrumentId(voiceOrId) || voiceOrId;
+    const manifest = await loadManifest();
+    let inst = manifest.instruments[id];
+    if (!inst) return null;
+    if (state.loading[id]) await state.loading[id];
+    inst = state.manifest.instruments[id];
+    state.loading[id] = loadInstrumentFiles(inst, ctx).catch(async (err) => {
+      if (state.libraryMode === "full" && !state.fallbackInstruments[id]) {
+        const webInst = await fallbackInstrumentToWeb(id);
+        if (webInst) return loadInstrumentFiles(webInst, ctx);
+      }
+      throw err;
+    });
+    try {
+      await state.loading[id];
+    } finally {
+      delete state.loading[id];
+    }
+    return state.manifest.instruments[id];
   }
 
   async function ensureInstruments(ids, ctx) {
@@ -199,6 +251,10 @@
     const names = Object.keys(arts);
     if (requested && requested !== "auto" && arts[requested]) return requested;
     if (state.articulation && state.articulation !== "auto" && arts[state.articulation]) return state.articulation;
+    if (requested && requested !== "auto" && !arts[requested]) {
+      if (requested === "tremolo" && arts.sustain) return "sustain";
+      if (requested === "mute" && arts.sustain) return "sustain";
+    }
     const short = duration != null && duration < 0.28;
     if (short) {
       if (arts.spiccato) return "spiccato";
@@ -415,6 +471,44 @@
     state.humanize = !!on;
   }
 
+  async function applyFullLibrary(scanResult) {
+    await loadManifest();
+    const Full = global.StudioVscoFull;
+    if (!Full) throw new Error("Full library mapper is missing");
+    const mapped = scanResult && scanResult.mapped ? scanResult.mapped : scanResult;
+    if (!mapped || !mapped.instruments) throw new Error("Full library scan did not return instruments");
+    clearSampleCaches();
+    state.fullHandles = mapped.handles || {};
+    state.fullInstrumentCount = mapped.instrumentCount || Object.keys(mapped.instruments).length;
+    state.manifest = Full.buildManifest(mapped, state.webManifest);
+    state.libraryMode = "full";
+    state.rr = {};
+    return {
+      mode: "full",
+      instrumentCount: state.fullInstrumentCount,
+      mappedFiles: mapped.mappedFiles,
+    };
+  }
+
+  async function useWebSubset() {
+    await loadManifest();
+    clearSampleCaches();
+    state.fullHandles = {};
+    state.fullInstrumentCount = 0;
+    state.manifest = state.webManifest;
+    state.libraryMode = "web";
+    state.rr = {};
+    return { mode: "web", instrumentCount: Object.keys((state.webManifest && state.webManifest.instruments) || {}).length };
+  }
+
+  function getLibraryStatus() {
+    return {
+      mode: state.libraryMode,
+      fullInstrumentCount: state.fullInstrumentCount,
+      fallbackInstruments: Object.keys(state.fallbackInstruments),
+    };
+  }
+
   function songInstrumentIds(song) {
     const ids = [];
     if (!song || !song.layers) return ids;
@@ -450,7 +544,11 @@
     setArticulation,
     setHumanize,
     songInstrumentIds,
+    applyFullLibrary,
+    useWebSubset,
+    getLibraryStatus,
     getManifest: () => state.manifest,
+    getWebManifest: () => state.webManifest,
     getReverbAmount: () => state.reverbAmount,
     getArticulation: () => state.articulation,
     resetRoundRobin: () => { state.rr = {}; },

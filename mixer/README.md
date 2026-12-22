@@ -38,4 +38,6 @@ The mixer itself lives in this `mixer/` folder. From the repository root, open [
 ## Notes
 
 Synthesized voices stay original. Recorded orchestra instruments come from VSCO 2 Community Edition (CC0) in `../samples/`, and they load only when selected. See `../samples/README.md` for the source, license, and instrument list.
+
+On desktop Chrome or Edge, tap **Use Full Orchestra Library (PC)** and choose the VSCO-2-CE folder on the computer. iPhone keeps the website orchestra samples.
 Microphone recording needs HTTPS or localhost, plus permission on iPhone Safari and desktop Chrome.

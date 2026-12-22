@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%2316181c'/%3E%3Crect x='6' y='8' width='4' height='16' fill='%23e0a23a'/%3E%3Crect x='14' y='12' width='4' height='12' fill='%233dcc8a'/%3E%3Crect x='22' y='6' width='4' height='18' fill='%23d4af37'/%3E%3C/svg%3E" />
   <title>Michael's Studio Mixer</title>
   <link rel="stylesheet" href="css/studio.css" />
+  <link rel="stylesheet" href="../samples/full-library.css" />
 </head>
 <body>
   <div class="studio" id="studio">
@@ -122,9 +123,11 @@
             <option value="staccato">Staccato · short woodwind and brass notes</option>
             <option value="pizzicato">Pizzicato · plucked strings</option>
             <option value="spiccato">Spiccato · bouncing violin bows</option>
+            <option value="tremolo">Tremolo · rapid repeating bows, full library</option>
           </select>
         </label>
       </div>
+      <div class="full-library-panel" id="fullLibraryPanel" hidden></div>
       <div class="control-row" id="hallReverbRow">
         <button type="button" class="btn nudge" id="hallReverbDown" aria-label="Decrease hall reverb">−</button>
         <div class="control-main">
@@ -385,6 +388,8 @@
   <input type="file" id="hiddenFile" accept="audio/wav,audio/mpeg,audio/mp3,audio/*" hidden />
 
   <script src="../samples/orchestra.js"></script>
+  <script src="../samples/vsco-full.js"></script>
+  <script src="../samples/orchestra-ui.js"></script>
   <script src="js/patterns.js"></script>
   <script src="js/ambient.js"></script>
   <script src="js/mixdown.js"></script>
