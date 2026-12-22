@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Mixer and DJ receive Song Studio clips</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../../mixer/js/patterns.js"></script>
+  <script src="../../mixer/js/ambient.js"></script>
+  <script src="../../mixer/js/mixdown.js"></script>
+  <script src="../../mixer/js/engine.js"></script>
+  <script src="../../mixer/js/djbridge.js"></script>
+  <script src="../../dj/js/wav.js"></script>
+  <script src="../../dj/js/synth.js"></script>
+  <script src="../../dj/js/engine.js"></script>
+  <script src="../js/compose.js"></script>
+  <script src="../js/synth.js"></script>
+  <script src="../js/wav.js"></script>
+  <script src="../js/player.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      await StudioAudioBridge.clearAll();
+      const player = new SongPlayer();
+      const song = SongCompose.compose({ genre: "goa", mood: "epic", bpm: 140, lengthSec: 10, seed: 3 });
+      const wav = await player.renderWav(song);
+      await StudioAudioBridge.putToMixer({ name: song.title, blob: wav.blob, duration: wav.duration, source: "song-studio" });
+      await StudioAudioBridge.putToDj({ name: song.title, blob: wav.blob, duration: wav.duration, source: "song-studio" });
+
+      const mixer = new MixerEngine();
+      await mixer.ensureContext();
+      const mixerClip = await StudioAudioBridge.peekLatest("to-mixer");
+      await mixer.loadBlobOnTrack("djImport", mixerClip.blob, mixerClip.name);
+      const imported = mixer.tracks.find((t) => t.id === "djImport");
+      assert("Studio Mixer loads a Song Studio WAV onto the imported audio track", imported.buffer && imported.fileName.indexOf(song.title.slice(0, 8)) >= 0, imported.fileName);
+
+      mixer.blankMix();
+      mixer.tracks.forEach((t) => {
+        t.mute = t.id !== "djImport";
+        t.solo = false;
+        if (t.id === "djImport") t.volume = 0.9;
+      });
+      mixer.masterVolume = 0.9;
+      const mixed = await mixer.renderWav(1.2);
+      assert("mixer export includes the imported song", mixed.rms > 0.01 && mixed.peak > 0.05, JSON.stringify({ rms: mixed.rms, peak: mixed.peak }));
+
+      const dj = new DjEngine();
+      await dj.ensureContext();
+      const djClip = await StudioAudioBridge.peekLatest("to-dj");
+      await dj.loadBlobOnDeck("A", djClip.blob, djClip.name);
+      assert("DJ Studio loads a Song Studio WAV onto Deck A", dj.decks.A.buffer && dj.decks.A.name.indexOf(song.title.slice(0, 8)) >= 0, dj.decks.A.name);
+
+      await StudioAudioBridge.clearAll();
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async receive tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

@@ -447,13 +447,13 @@
     document.querySelector(`[data-load-bridge="${id}"]`).addEventListener("click", async () => {
       const clip = await Bridge.peekLatest("to-dj");
       if (!clip) {
-        els.recordStatus.textContent = "No Studio Mixer clip is waiting. Export from Studio Mixer with Send to DJ Studio.";
+        els.recordStatus.textContent = "No Studio Mixer or Song Studio clip is waiting. Send a mix from Studio Mixer or a song from Song Studio.";
         return;
       }
       await engine.loadBlobOnDeck(id, clip.blob, clip.name);
       await Bridge.removeClip(clip.id);
       syncDeckUi(id);
-      els.recordStatus.textContent = "Loaded “" + clip.name + "” from Studio Mixer onto Deck " + id + ".";
+      els.recordStatus.textContent = "Loaded “" + clip.name + "” onto Deck " + id + ".";
     });
     document.querySelector(`[data-rate="${id}"]`).addEventListener("input", (ev) => {
       engine.decks[id].rate = Number(ev.target.value) / 100;
@@ -573,8 +573,20 @@
   syncDeckUi("B");
   updateChrome();
 
-    engine.loadLibraryOnDeck("A", "houseFour").then(() => syncDeckUi("A")).catch(() => {});
-    engine.loadLibraryOnDeck("B", "goaAcid").then(() => syncDeckUi("B")).catch(() => {});
+    Promise.all([
+      engine.loadLibraryOnDeck("A", "houseFour").then(() => syncDeckUi("A")).catch(() => {}),
+      engine.loadLibraryOnDeck("B", "goaAcid").then(() => syncDeckUi("B")).catch(() => {}),
+    ]).then(async () => {
+      if (!Bridge) return;
+      try {
+        const clip = await Bridge.peekLatest("to-dj");
+        if (!clip || clip.source !== "song-studio") return;
+        await engine.loadBlobOnDeck("A", clip.blob, clip.name);
+        await Bridge.removeClip(clip.id);
+        syncDeckUi("A");
+        els.recordStatus.textContent = "Loaded “" + clip.name + "” from Song Studio onto Deck A.";
+      } catch (e) {}
+    });
     window.addEventListener("resize", () => {
       drawPlatter("A");
       drawPlatter("B");

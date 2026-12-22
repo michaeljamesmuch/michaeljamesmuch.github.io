@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Song Studio composition unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/compose.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    function finish() {
+      const C = SongCompose;
+      const a = C.compose({ genre: "goa", mood: "epic", bpm: 140, lengthSec: 30, seed: 42, keyRoot: 0 });
+      const b = C.compose({ genre: "goa", mood: "epic", bpm: 140, lengthSec: 30, seed: 42, keyRoot: 0 });
+      const c = C.compose({ genre: "goa", mood: "epic", bpm: 140, lengthSec: 30, seed: 99, keyRoot: 0 });
+      assert("same seed rebuilds the same song", C.fingerprint(a) === C.fingerprint(b), "");
+      assert("a different seed makes a different song", C.fingerprint(a) !== C.fingerprint(c), "");
+      assert("requested 30s length is exact", a.lengthSec === 30 && a.duration === 30, String(a.lengthSec));
+      assert("blocks cover the requested length", Math.abs(a.blocks.reduce((s, blk) => s + blk.duration, 0) - 30) < 0.001, JSON.stringify(a.blocks.map((blk) => blk.duration)));
+      assert("blocks stay near 6 to 12 seconds", a.blocks.every((blk) => blk.duration >= 5.9 && blk.duration <= 12.1), JSON.stringify(a.blocks.map((blk) => blk.duration)));
+      assert("song has intro and outro on a 30s piece", a.blocks[0].section === "intro" && a.blocks[a.blocks.length - 1].section === "outro", a.blocks.map((blk) => blk.section).join(","));
+      assert("events exist on every layer", C.LAYER_IDS.every((id) => a.events[id] && a.events[id].length > 0), JSON.stringify(C.LAYER_IDS.map((id) => a.events[id].length)));
+
+      const short = C.compose({ genre: "ambient", mood: "calm", bpm: 78, lengthSec: 10, seed: 7 });
+      const long = C.compose({ genre: "cinematic", mood: "dreamy", bpm: 88, lengthSec: 180, seed: 7 });
+      assert("10 second songs keep exact length", short.lengthSec === 10, String(short.lengthSec));
+      assert("3 minute songs keep exact length", long.lengthSec === 180, String(long.lengthSec));
+      assert("3 minute songs use many blocks", long.blocks.length >= 12, String(long.blocks.length));
+
+      const candidates = C.generateCandidates({ genre: "house", blendGenre: "choral", mood: "happy", bpm: 124, lengthSec: 15, seed: 123, count: 5 });
+      assert("generate returns 5 candidates", candidates.length === 5, String(candidates.length));
+      assert("candidates share the requested length", candidates.every((song) => song.lengthSec === 15), JSON.stringify(candidates.map((s) => s.lengthSec)));
+      assert("candidates are distinct", new Set(candidates.map((song) => C.fingerprint(song))).size === 5, "");
+      const again = C.generateCandidates({ genre: "house", blendGenre: "choral", mood: "happy", bpm: 124, lengthSec: 15, seed: 123, count: 5 });
+      assert("candidate generation is deterministic for a seed", candidates.every((song, i) => C.fingerprint(song) === C.fingerprint(again[i])), "");
+
+      const low = C.setBlockEnergy(a, a.blocks[1].id, "low");
+      assert("block energy edits stick", low.blocks[1].energy === "low", low.blocks[1].energy);
+      assert("energy edits rebuild events", C.fingerprint(low) !== C.fingerprint(a), "");
+      const added = C.addBlock(a, a.blocks[0].id);
+      assert("adding a block lengthens the song", added.blocks.length === a.blocks.length + 1 && added.lengthSec > a.lengthSec, JSON.stringify({ blocks: added.blocks.length, length: added.lengthSec }));
+      const dup = C.duplicateBlock(a, a.blocks[0].id);
+      assert("duplicating a block lengthens the song", dup.blocks.length === a.blocks.length + 1, String(dup.blocks.length));
+      const moved = C.moveBlock(a, a.blocks[0].id, 1);
+      assert("reordering swaps the first two blocks", moved.blocks[1].id === a.blocks[0].id, moved.blocks.map((blk) => blk.id).join(","));
+      const deleted = C.deleteBlock(a, a.blocks[0].id);
+      assert("deleting a block shortens the song", deleted.blocks.length === a.blocks.length - 1 && deleted.lengthSec < a.lengthSec, JSON.stringify({ blocks: deleted.blocks.length, length: deleted.lengthSec }));
+
+      const muted = C.setLayer(a, "drums", { on: false, level: 0.2 });
+      assert("layer off and level edits stick", muted.layers.drums.on === false && muted.layers.drums.level === 0.2, JSON.stringify(muted.layers.drums));
+      const swapped = C.setLayer(a, "chords", { instrument: "choir" });
+      assert("instrument swaps stick", swapped.layers.chords.instrument === "choir", swapped.layers.chords.instrument);
+      const keyed = C.nudgeKey(a, 2);
+      assert("key change transposes the song", keyed.keyRoot === 2 && keyed.events.melody[0].midi !== a.events.melody[0].midi, JSON.stringify({ key: keyed.keyName, midi: keyed.events.melody[0].midi }));
+      const tempo = C.setTempo(a, 120);
+      assert("tempo change keeps slideshow length", tempo.bpm === 120 && tempo.lengthSec === 30, JSON.stringify({ bpm: tempo.bpm, length: tempo.lengthSec }));
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    try { finish(); } catch (err) {
+      results.push({ name: "compose tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    }
+  </script>
+</body>
+</html>
