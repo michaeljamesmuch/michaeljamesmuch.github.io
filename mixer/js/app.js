@@ -318,7 +318,7 @@
         ${isAmbientWaveTrackId(track.id) ? `<p class="file-name">${slotHasRecording(engine.ambientSlots[StudioAmbient.waveSlotIndexFromTrackId(track.id)]) ? "Playing this recorded Ambient Wave slot" : "Record a wave on this slot to hear it in the mix"}</p>` : seq ? `<p class="file-name">Playing your sequenced pattern</p>` : track.id === "djImport" ? `
         <div class="file-row">
           <button type="button" class="btn" data-import="${track.id}">Load WAV/MP3</button>
-          <button type="button" class="btn" id="btnChannelImportDj">Import DJ Recording</button>
+          <button type="button" class="btn" id="btnChannelImportDj">Import DJ / Song</button>
           <button type="button" class="btn" data-clear-dj="${track.id}">Clear / Replace</button>
         </div>
         <p class="file-name">${track.fileName ? "Loaded: " + track.fileName : "No DJ or imported audio yet"}</p>` : `
@@ -1371,13 +1371,20 @@
       waiting = null;
     }
     if (els.djImportBadge) els.djImportBadge.hidden = !waiting;
+    const fromSong = waiting && waiting.source === "song-studio";
+    if (els.djImportBadge) {
+      els.djImportBadge.hidden = !waiting;
+      els.djImportBadge.textContent = fromSong ? "A Song Studio track is waiting" : "A DJ Studio recording is waiting";
+    }
     if (els.btnImportDjClip) {
-      els.btnImportDjClip.textContent = waiting ? "Import DJ Recording · Waiting" : "Import DJ Recording";
+      els.btnImportDjClip.textContent = waiting ? (fromSong ? "Import Song · Waiting" : "Import DJ Recording · Waiting") : "Import DJ / Song";
       els.btnImportDjClip.classList.toggle("on", !!waiting);
     }
     if (els.djImportStatus) {
       if (track && track.fileName) els.djImportStatus.textContent = "Loaded “" + track.fileName + "” on the DJ / Imported Audio channel.";
-      else if (waiting) els.djImportStatus.textContent = "A DJ Studio recording is waiting. Tap Import DJ Recording.";
+      else if (waiting) els.djImportStatus.textContent = fromSong
+        ? "A Song Studio track is waiting. Tap Import Song."
+        : "A DJ Studio recording is waiting. Tap Import DJ Recording.";
       else els.djImportStatus.textContent = "No DJ or imported audio loaded yet.";
     }
   }
@@ -1389,7 +1396,7 @@
     }
     const clip = await StudioAudioBridge.peekLatest("to-mixer");
     if (!clip) {
-      if (els.djImportStatus) els.djImportStatus.textContent = "No DJ Studio recording is waiting. Record a set in DJ Studio and tap Send to Studio Mixer.";
+      if (els.djImportStatus) els.djImportStatus.textContent = "No DJ Studio recording or Song Studio track is waiting. Send one from DJ Studio or Song Studio.";
       return;
     }
     try {
@@ -1398,8 +1405,19 @@
       renderChannels();
       await refreshDjImportUi();
     } catch (err) {
-      if (els.djImportStatus) els.djImportStatus.textContent = "Could not import that DJ recording. Try a WAV file instead.";
+      if (els.djImportStatus) els.djImportStatus.textContent = "Could not import that recording. Try a WAV file instead.";
     }
+  }
+
+  async function maybeAutoImportSong() {
+    if (!window.StudioAudioBridge) return;
+    try {
+      const clip = await StudioAudioBridge.peekLatest("to-mixer");
+      const track = engine.tracks.find((t) => t.id === "djImport");
+      if (clip && clip.source === "song-studio" && track && !track.buffer) {
+        await importWaitingDjClip();
+      }
+    } catch (e) {}
   }
 
   function clearDjImport() {
@@ -2102,6 +2120,7 @@
   refreshSavedSelect();
   updateTransportUi();
   refreshDjImportUi();
+  maybeAutoImportSong();
 
   window.StudioMixer = {
     engine,

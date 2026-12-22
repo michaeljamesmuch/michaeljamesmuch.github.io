@@ -22,7 +22,7 @@ python3 -m http.server 4173
 
 Open [http://127.0.0.1:4173/dj/](http://127.0.0.1:4173/dj/) and tap Play on a deck.
 
-Studio Mixer is at [http://127.0.0.1:4173/mixer/](http://127.0.0.1:4173/mixer/).
+Studio Mixer is at [http://127.0.0.1:4173/mixer/](http://127.0.0.1:4173/mixer/). Song Studio is at [http://127.0.0.1:4173/songs/](http://127.0.0.1:4173/songs/).
 
 ## Notes
 

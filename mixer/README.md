@@ -33,7 +33,7 @@ python3 -m http.server 4173
 
 Open [http://127.0.0.1:4173](http://127.0.0.1:4173) and press **Play**.
 
-The mixer itself lives in this `mixer/` folder. From the repository root, open [http://127.0.0.1:4173/mixer/](http://127.0.0.1:4173/mixer/). DJ Studio lives at [http://127.0.0.1:4173/dj/](http://127.0.0.1:4173/dj/).
+The mixer itself lives in this `mixer/` folder. From the repository root, open [http://127.0.0.1:4173/mixer/](http://127.0.0.1:4173/mixer/). DJ Studio lives at [http://127.0.0.1:4173/dj/](http://127.0.0.1:4173/dj/). Song Studio lives at [http://127.0.0.1:4173/songs/](http://127.0.0.1:4173/songs/).
 
 ## Notes
 

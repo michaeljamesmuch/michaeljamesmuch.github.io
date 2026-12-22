@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Song Studio WAV and render unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/compose.js"></script>
+  <script src="../js/synth.js"></script>
+  <script src="../js/wav.js"></script>
+  <script src="../js/player.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      const player = new SongPlayer();
+      assert("player exposes unlockAudioSync", typeof player.unlockAudioSync === "function", "");
+      const session = { type: "auto" };
+      try {
+        Object.defineProperty(navigator, "audioSession", { configurable: true, get() { return session; } });
+      } catch (e) {
+        navigator.audioSession = session;
+      }
+      player.unlockAudioSync();
+      assert("unlockAudioSync creates an AudioContext", !!player.ctx, String(player.ctx && player.ctx.state));
+      assert("unlockAudioSync sets navigator.audioSession.type to playback", session.type === "playback", session.type);
+
+      const song = SongCompose.compose({ genre: "goa", mood: "energetic", bpm: 140, lengthSec: 10, seed: 11, keyRoot: 0 });
+      const rendered = await player.renderWav(song);
+      const info = SongWav.inspectWav(rendered.buffer);
+      assert("WAV header is 16-bit PCM stereo", info.ok && info.channels === 2 && info.bits === 16, JSON.stringify(info));
+      assert("rendered WAV ends at the requested length", Math.abs(rendered.duration - 10) < 0.03, String(rendered.duration));
+      assert("rendered song is not silent", rendered.rms > 0.01 && rendered.peak > 0.05, JSON.stringify({ rms: rendered.rms, peak: rendered.peak }));
+      assert("normalized WAV peak stays under clipping", rendered.outPeak <= 0.9 && rendered.outPeak > 0.8, String(rendered.outPeak));
+
+      const muted = SongCompose.setLayer(song, "drums", { on: false });
+      const mutedBuf = await player.render(muted);
+      const fullBuf = rendered.audio;
+      const mutedStats = SongWav.bufferStats(mutedBuf);
+      const fullStats = SongWav.bufferStats(fullBuf);
+      assert("turning drums off changes the rendered audio", Math.abs(mutedStats.rms - fullStats.rms) > 0.001, JSON.stringify({ muted: mutedStats.rms, full: fullStats.rms }));
+
+      const stems = await player.renderStems(song);
+      assert("stem export returns every layer", SongCompose.LAYER_IDS.every((id) => stems[id] && stems[id].blob), Object.keys(stems).join(","));
+      assert("melody stem is non-silent", stems.melody.rms > 0.005, String(stems.melody.rms));
+
+      const house = SongCompose.compose({ genre: "house", mood: "happy", bpm: 124, lengthSec: 15, seed: 21 });
+      const houseWav = await player.renderWav(house);
+      assert("15s house song is non-silent and on time", houseWav.rms > 0.01 && Math.abs(houseWav.duration - 15) < 0.03 && houseWav.outPeak <= 0.9, JSON.stringify({ rms: houseWav.rms, duration: houseWav.duration, peak: houseWav.outPeak }));
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async wav/render tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

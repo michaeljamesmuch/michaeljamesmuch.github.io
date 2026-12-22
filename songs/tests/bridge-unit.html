@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Song Studio IndexedDB bridge unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../js/compose.js"></script>
+  <script src="../js/synth.js"></script>
+  <script src="../js/wav.js"></script>
+  <script src="../js/player.js"></script>
+  <script src="../js/bridge.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      const B = StudioAudioBridge;
+      await B.clearAll();
+      const player = new SongPlayer();
+      const song = SongCompose.compose({ genre: "choral", mood: "dreamy", bpm: 72, lengthSec: 10, seed: 5 });
+      const wav = await player.renderWav(song);
+      const toMixer = await B.putToMixer({ name: song.title, blob: wav.blob, duration: wav.duration, source: "song-studio" });
+      const toDj = await B.putToDj({ name: song.title, blob: wav.blob, duration: wav.duration, source: "song-studio" });
+      assert("putToMixer stores a song clip", !!toMixer.id && toMixer.source === "song-studio", JSON.stringify({ id: toMixer.id, source: toMixer.source }));
+      assert("putToDj stores a song clip", !!toDj.id && toDj.direction === "to-dj", JSON.stringify({ id: toDj.id, direction: toDj.direction }));
+
+      const mixerPeek = await B.peekLatest("to-mixer");
+      const djPeek = await B.peekLatest("to-dj");
+      assert("mixer inbox receives the song", mixerPeek && mixerPeek.name === song.title && mixerPeek.blob.size > 44, mixerPeek && mixerPeek.name);
+      assert("DJ inbox receives the song", djPeek && djPeek.source === "song-studio", djPeek && djPeek.source);
+
+      const file = B.clipToFile(mixerPeek);
+      assert("clipToFile produces a WAV name", file && /\.wav$/i.test(file.name || ""), file && file.name);
+
+      await B.clearAll();
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "async song bridge tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

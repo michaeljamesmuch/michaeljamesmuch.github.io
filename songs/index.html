@@ -1,0 +1,165 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#121417" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121417'/%3E%3Cpath d='M8 22V10l8 4 8-4v12l-8-4-8 4z' fill='%23e0a23a'/%3E%3C/svg%3E" />
+  <title>Michael's Song Studio</title>
+  <link rel="stylesheet" href="css/songs.css" />
+</head>
+<body>
+  <div class="songs" id="songApp">
+    <header class="topbar">
+      <div class="brand">
+        <p class="eyebrow">Client-side Web Audio · original synthesis</p>
+        <h1>Michael's Song Studio</h1>
+        <p class="lede">Pick a genre, mood, tempo, and slideshow length. Generate original songs, edit the blocks, mix the layers, then send the finished track to Studio Mixer or DJ Studio.</p>
+      </div>
+      <div class="top-actions">
+        <a class="btn nav-link" href="../mixer/">Studio Mixer</a>
+        <a class="btn nav-link" href="../dj/">DJ Studio</a>
+        <div class="status-chip gold" id="bpmChip">120 BPM</div>
+        <div class="status-chip" id="playChip">Stopped</div>
+      </div>
+    </header>
+
+    <div class="workspace">
+      <section class="panel" aria-label="Create a song">
+        <h2>Create</h2>
+        <p class="hint">Choose one genre, or blend a second genre. Length presets fit Instagram and YouTube slideshows.</p>
+        <h3 class="hint">Genre</h3>
+        <div class="choice-row" id="genreRow"></div>
+        <label class="select-label" for="blendSelect">Blend with
+          <select id="blendSelect"></select>
+        </label>
+        <h3 class="hint">Mood</h3>
+        <div class="choice-row" id="moodRow"></div>
+        <div class="control-row">
+          <button type="button" class="btn nudge" id="bpmDown" aria-label="Decrease BPM">−</button>
+          <div class="control-main">
+            <label class="slider-label" for="bpmSlider">
+              <span>Tempo</span>
+              <strong id="bpmValue">120 BPM</strong>
+            </label>
+            <input type="range" id="bpmSlider" min="60" max="180" step="1" value="120" />
+          </div>
+          <button type="button" class="btn nudge" id="bpmUp" aria-label="Increase BPM">+</button>
+        </div>
+        <div class="control-row">
+          <button type="button" class="btn nudge" id="lenDown" aria-label="Decrease length">−</button>
+          <div class="control-main">
+            <label class="slider-label" for="lenSlider">
+              <span>Length</span>
+              <strong id="lenValue">30 seconds</strong>
+            </label>
+            <input type="range" id="lenSlider" min="10" max="300" step="1" value="30" />
+          </div>
+          <button type="button" class="btn nudge" id="lenUp" aria-label="Increase length">+</button>
+        </div>
+        <div class="choice-row" id="lengthPresets"></div>
+        <button type="button" class="btn play generate" id="btnGenerate">Generate Songs</button>
+        <p class="hint" id="createStatus">Tap Generate Songs to hear several original versions.</p>
+      </section>
+
+      <section class="panel" aria-label="Generated songs">
+        <h2>Generated songs</h2>
+        <p class="hint">Preview a song, then tap Select to edit its blocks and layers. Generate again for fresh variations.</p>
+        <div class="candidates" id="candidateList">
+          <p class="hint" id="emptyCandidates">No songs yet. Choose a style and tap Generate Songs.</p>
+        </div>
+      </section>
+    </div>
+
+    <section class="panel" id="editorPanel" aria-label="Song editor" hidden>
+      <div class="song-banner">
+        <div class="readout">
+          <span class="readout-label">Selected song</span>
+          <strong id="songTitle">—</strong>
+        </div>
+        <div class="readout">
+          <span class="readout-label">Length</span>
+          <strong id="songLength">0:00</strong>
+        </div>
+        <div class="readout">
+          <span class="readout-label">Key</span>
+          <strong id="songKey">C minor</strong>
+        </div>
+        <button type="button" class="btn play" id="btnPlaySong">Play Song</button>
+        <button type="button" class="btn" id="btnStopSong">Stop</button>
+      </div>
+
+      <div class="editor-grid">
+        <div>
+          <h2>Block editor</h2>
+          <p class="hint">Each block is about 6 to 12 seconds. Select a block, then change its energy. Patterns and labels mark Low, Medium, and High so energy is clear without relying on color.</p>
+          <div class="block-row" id="blockRow"></div>
+          <div class="toolbar" id="energyRow">
+            <button type="button" class="btn choice" data-energy="low">○ Low energy</button>
+            <button type="button" class="btn choice" data-energy="medium">◐ Medium energy</button>
+            <button type="button" class="btn choice" data-energy="high">● High energy</button>
+          </div>
+          <div class="toolbar">
+            <button type="button" class="btn" id="btnAddBlock">Add Block</button>
+            <button type="button" class="btn" id="btnDupBlock">Duplicate Block</button>
+            <button type="button" class="btn" id="btnDelBlock">Delete Block</button>
+            <button type="button" class="btn" id="btnBlockLeft">Move Left</button>
+            <button type="button" class="btn" id="btnBlockRight">Move Right</button>
+          </div>
+          <p class="hint" id="blockStatus">Select a block to edit it.</p>
+
+          <h2>Key and tempo</h2>
+          <div class="toolbar">
+            <button type="button" class="btn" id="btnKeyDown">Key Lower</button>
+            <button type="button" class="btn" id="btnKeyUp">Key Higher</button>
+            <button type="button" class="btn nudge" id="editBpmDown" aria-label="Decrease song BPM">−</button>
+            <strong id="editBpmValue">120 BPM</strong>
+            <button type="button" class="btn nudge" id="editBpmUp" aria-label="Increase song BPM">+</button>
+          </div>
+        </div>
+
+        <div>
+          <h2>Layer mixer</h2>
+          <p class="hint">These layer controls apply to the whole song. Block energy still changes how busy each part is. Each layer has a name, a mark, On/Off text, a level slider, and an instrument.</p>
+          <div class="layer-list" id="layerList"></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel" id="exportPanel" aria-label="Export and save" hidden>
+      <h2>Play, export, and send</h2>
+      <div class="export-row">
+        <button type="button" class="btn play" id="btnExportWav">Download WAV</button>
+        <button type="button" class="btn" id="btnExportStems">Download Stems</button>
+        <button type="button" class="btn" id="btnSendMixer">Send to Studio Mixer</button>
+        <button type="button" class="btn" id="btnSendDj">Send to DJ Studio</button>
+      </div>
+      <p class="hint" id="exportStatus">The WAV is normalized so it stays loud and clean on iPhone speakers.</p>
+      <h2>Save / Load songs</h2>
+      <div class="save-row">
+        <label class="sr-only" for="songName">Song name</label>
+        <input type="text" id="songName" maxlength="40" placeholder="Name this song" />
+        <button type="button" class="btn" id="btnSaveSong">Save Song</button>
+      </div>
+      <div class="save-row">
+        <label class="sr-only" for="savedSongs">Saved songs</label>
+        <select id="savedSongs"></select>
+        <button type="button" class="btn" id="btnLoadSong">Load Song</button>
+        <button type="button" class="btn" id="btnDeleteSong">Delete</button>
+      </div>
+      <p class="hint" id="saveStatus"></p>
+    </section>
+
+    <footer class="foot">
+      <p>Every melody, choir, drum, and bass line is original Web Audio synthesis. No sample libraries and no copyrighted recordings. Open Studio Mixer or DJ Studio to keep shaping the soundtrack.</p>
+    </footer>
+  </div>
+
+  <script src="js/compose.js"></script>
+  <script src="js/synth.js"></script>
+  <script src="js/wav.js"></script>
+  <script src="js/bridge.js"></script>
+  <script src="js/player.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
