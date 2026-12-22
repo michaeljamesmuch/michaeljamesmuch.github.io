@@ -34,6 +34,14 @@
     { id: "crash", name: "Crash Cymbal", bank: "hits", loop: false, bars: 0, color: "#8ab4d4" },
     { id: "congaHit", name: "Conga Hit", bank: "hits", loop: false, bars: 0, color: "#c9844a" },
     { id: "rimshot", name: "Rimshot", bank: "hits", loop: false, bars: 0, color: "#d46a8a" },
+    { id: "orchStrings", name: "Recorded String Swell", bank: "orchestra", loop: true, bars: 2, color: "#7ad0b0" },
+    { id: "orchBrass", name: "Recorded Brass Choir", bank: "orchestra", loop: true, bars: 2, color: "#e0c36a" },
+    { id: "orchTimpani", name: "Recorded Timpani Hit", bank: "orchestra", loop: false, bars: 0, color: "#c9844a" },
+    { id: "orchCrash", name: "Recorded Crash Cymbal", bank: "orchestra", loop: false, bars: 0, color: "#8ab4d4" },
+    { id: "orchHornStab", name: "Recorded Horn Stab", bank: "orchestra", loop: false, bars: 0, color: "#f0c36a" },
+    { id: "orchPizz", name: "Recorded Pizzicato Stab", bank: "orchestra", loop: false, bars: 0, color: "#3dcc8a" },
+    { id: "orchGong", name: "Recorded Gong", bank: "orchestra", loop: false, bars: 0, color: "#d4af37" },
+    { id: "orchSnare", name: "Recorded Concert Snare", bank: "orchestra", loop: false, bars: 0, color: "#e06a5c" },
   ];
 
   const BANKS = [
@@ -41,6 +49,7 @@
     { id: "bass", name: "Bass & Melodic", loop: true },
     { id: "fx", name: "FX & Drops", loop: false },
     { id: "hits", name: "Hits & Chops", loop: false },
+    { id: "orchestra", name: "Recorded Orchestra", loop: false },
   ];
 
   function midiToFreq(m) {
@@ -525,6 +534,7 @@
 
   function durationFor(item) {
     if (item.loop) return item.bars * 4 * (60 / NATIVE_BPM);
+    if (item.bank === "orchestra") return item.id === "orchGong" || item.id === "orchCrash" ? 2.2 : 1.2;
     if (item.id === "riser") return 2.6;
     if (item.id === "reverseCymbal") return 1.4;
     if (item.id === "sciFiSweep") return 1.3;
@@ -533,6 +543,24 @@
     if (item.id === "subDrop" || item.id === "tapeStop") return 1.0;
     if (item.id === "vinylScratch") return 0.6;
     return 0.55;
+  }
+
+  function playOrchestraHit(ctx, dest, voice, midi, dur, articulation) {
+    const Orchestra = global.StudioOrchestra;
+    if (Orchestra && Orchestra.isReady(voice, ctx)) {
+      Orchestra.play(ctx, dest, 0.02, midi, dur, 0.92, voice, { articulation: articulation || "auto", humanize: false, gain: 1 });
+      return;
+    }
+    playOsc(ctx, dest, 0.02, "sawtooth", midiToFreq(midi), 0.16, 0.02, dur * 0.4, 0.2);
+  }
+
+  function renderOrchestraLoop(ctx, dest, kind) {
+    const notes = kind === "brass" ? [53, 57, 60, 65] : [48, 55, 60, 64];
+    const voice = kind === "brass" ? "recHorn" : "recCello";
+    const step = 60 / NATIVE_BPM;
+    for (let i = 0; i < 8; i++) {
+      playOrchestraHit(ctx, dest, voice, notes[i % notes.length], step * 1.6, "sustain");
+    }
   }
 
   function scheduleItem(ctx, dest, noise, item) {
@@ -568,6 +596,14 @@
       case "crash": return playCrash(ctx, dest, noise, 0.02, 1);
       case "congaHit": return playConga(ctx, dest, noise, 0.02, 1);
       case "rimshot": return playRim(ctx, dest, noise, 0.02, 1);
+      case "orchStrings": return renderOrchestraLoop(ctx, dest, "strings");
+      case "orchBrass": return renderOrchestraLoop(ctx, dest, "brass");
+      case "orchTimpani": return playOrchestraHit(ctx, dest, "timpani", 48, 0.9);
+      case "orchCrash": return playOrchestraHit(ctx, dest, "crash", 60, 1.6);
+      case "orchHornStab": return playOrchestraHit(ctx, dest, "recHorn", 60, 0.4);
+      case "orchPizz": return playOrchestraHit(ctx, dest, "recViolin", 67, 0.35, "pizzicato");
+      case "orchGong": return playOrchestraHit(ctx, dest, "gong", 40, 2.0);
+      case "orchSnare": return playOrchestraHit(ctx, dest, "snare", 50, 0.4);
       default: return playKick(ctx, dest, noise, 0.02, 1);
     }
   }
@@ -589,6 +625,17 @@
     const duration = durationFor(item);
     const length = Math.max(1, Math.floor(rate * duration));
     const offline = new OfflineAudioContext(2, length, rate);
+    if (item.bank === "orchestra" && global.StudioOrchestra) {
+      const ids = item.id === "orchStrings" ? ["recCello"]
+        : item.id === "orchBrass" || item.id === "orchHornStab" ? ["recHorn"]
+        : item.id === "orchPizz" ? ["recViolin"]
+        : item.id === "orchTimpani" ? ["timpani"]
+        : item.id === "orchCrash" ? ["crash"]
+        : item.id === "orchGong" ? ["gong"]
+        : item.id === "orchSnare" ? ["snare"]
+        : [];
+      if (ids.length) await global.StudioOrchestra.ensureInstruments(ids, offline);
+    }
     const noise = makeNoiseBuffer(offline, 2);
     const dest = offline.createGain();
     dest.gain.value = 0.9;

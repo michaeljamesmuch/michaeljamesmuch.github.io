@@ -37,5 +37,5 @@ The mixer itself lives in this `mixer/` folder. From the repository root, open [
 
 ## Notes
 
-All built-in music is original synthesis. No sample libraries or copyrighted recordings are used.
+Synthesized voices stay original. Recorded orchestra instruments come from VSCO 2 Community Edition (CC0) in `../samples/`, and they load only when selected. See `../samples/README.md` for the source, license, and instrument list.
 Microphone recording needs HTTPS or localhost, plus permission on iPhone Safari and desktop Chrome.

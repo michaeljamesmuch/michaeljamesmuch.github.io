@@ -12,7 +12,7 @@
   <div class="dj" id="djApp">
     <header class="topbar">
       <div class="brand">
-        <p class="eyebrow">Client-side Web Audio · original synthesis</p>
+        <p class="eyebrow">Client-side Web Audio · synthesis plus recorded orchestra</p>
         <h1>Michael's DJ Studio</h1>
         <p class="lede">Two decks, a center crossfader, live pads, and mix recording. Built for large taps on iPhone and a wide console on desktop.</p>
       </div>
@@ -187,7 +187,7 @@
     <section class="pads-panel" aria-label="Sample and beat pads">
       <div class="panel-head">
         <h2>Live Performance Pads</h2>
-        <p class="hint">Beats and bass loops latch and stay locked to Master BPM. FX and hits fire once and layer over the decks.</p>
+        <p class="hint">Beats and bass loops latch and stay locked to Master BPM. FX and hits fire once and layer over the decks. Recorded Orchestra adds real string swells, brass, timpani, cymbals, and gong.</p>
       </div>
       <div class="bank-row" id="bankRow" role="tablist" aria-label="Pad banks"></div>
       <div class="pad-grid" id="padGrid"></div>
@@ -213,12 +213,13 @@
     </section>
 
     <footer class="foot">
-      <p>Every built-in beat, bassline, and pad is original Web Audio synthesis. No sample libraries and no copyrighted recordings. Open Studio Mixer to send a soundtrack back into these decks.</p>
+      <p>Built-in beats and basslines stay original Web Audio synthesis. The Recorded Orchestra pad bank uses VSCO 2 Community Edition sounds, released under CC0 by Versilian Studios. Open Studio Mixer to send a soundtrack back into these decks.</p>
     </footer>
   </div>
 
   <input type="file" id="hiddenFile" accept="audio/wav,audio/mpeg,audio/mp3,audio/mp4,audio/x-m4a,audio/ogg,audio/*" hidden />
 
+  <script src="../samples/orchestra.js"></script>
   <script src="js/bridge.js"></script>
   <script src="js/wav.js"></script>
   <script src="js/synth.js"></script>

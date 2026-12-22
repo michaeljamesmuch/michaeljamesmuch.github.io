@@ -131,7 +131,8 @@
     playNoise(ctx, dest, noise, time, 0.14 * (vel || 0.6), 0.001, 0.02, 0.05, "highpass", 5500, 0.7);
   }
 
-  function playBassNote(ctx, dest, time, midi, dur, vel, acid) {
+  function playBassNote(ctx, dest, time, midi, dur, vel, acid, instrument) {
+    if (instrument && playRecorded(ctx, dest, time, midi, dur, vel, instrument)) return;
     const freq = midiToFreq(midi);
     const v = vel == null ? 0.8 : vel;
     const filter = ctx.createBiquadFilter();
@@ -229,7 +230,15 @@
     });
   }
 
+  function playRecorded(ctx, dest, time, midi, dur, vel, kind) {
+    const Orchestra = global.StudioOrchestra;
+    if (!Orchestra || !Orchestra.isRecordedVoice(kind) || !Orchestra.isReady(kind, ctx)) return false;
+    Orchestra.play(ctx, dest, time, midi, dur, vel, kind, { humanize: true });
+    return true;
+  }
+
   function playLead(ctx, dest, time, midi, dur, vel, kind) {
+    if (playRecorded(ctx, dest, time, midi, dur, vel, kind)) return;
     const freq = midiToFreq(midi);
     const v = vel == null ? 0.8 : vel;
     if (kind === "rhodes") {
@@ -263,6 +272,17 @@
   }
 
   function playChordVoice(ctx, dest, time, midis, dur, vel, instrument) {
+    if (instrument === "recStrings") {
+      midis.forEach((m, i) => {
+        const voice = i === 0 ? "recCello" : i === 1 ? "recViola" : "recViolin";
+        if (!playRecorded(ctx, dest, time, m, dur, vel * 0.72, voice)) playPad(ctx, dest, time, [m], dur, vel, true);
+      });
+      return;
+    }
+    if (playRecorded(ctx, dest, time, midis[0], dur, vel, instrument)) {
+      midis.slice(1).forEach((m) => playRecorded(ctx, dest, time, m, dur, vel * 0.78, instrument));
+      return;
+    }
     if (instrument === "choir" || instrument === "spaceChoir") {
       playChoir(ctx, dest, time, midis, dur, vel);
       if (instrument === "spaceChoir") playPad(ctx, dest, time, midis, dur, vel * 0.45, false);
@@ -294,6 +314,13 @@
     else if (voice === "rim") playRim(ctx, dest, noise, time, vel);
     else if (voice === "crash") playCrash(ctx, dest, noise, time, vel);
     else if (voice === "shaker") playShaker(ctx, dest, noise, time, vel);
+    else if (voice === "timpani") {
+      if (!playRecorded(ctx, dest, time, 48, 0.8, vel, "timpani")) playTom(ctx, dest, time, 90, vel);
+    } else if (voice === "orchSnare") {
+      if (!playRecorded(ctx, dest, time, 50, 0.4, vel, "snare")) playSnare(ctx, dest, noise, time, vel);
+    } else if (voice === "orchCrash") {
+      if (!playRecorded(ctx, dest, time, 60, 1.4, vel, "crash")) playCrash(ctx, dest, noise, time, vel);
+    }
   }
 
   function playFill(ctx, dest, noise, time, fill, instrument) {
@@ -301,7 +328,13 @@
     if (fill.kind === "crash") playCrash(ctx, dest, noise, time, v);
     else if (fill.kind === "swell") playChoir(ctx, dest, time, [fill.midi || 64, (fill.midi || 64) + 7], 1.2, v);
     else if (fill.kind === "color") playOsc(ctx, dest, time, "triangle", midiToFreq(fill.midi || 72), 0.08 * v, 0.02, 0.08, 0.12);
-    else if (instrument === "brass" || instrument === "choirHits") {
+    else if (instrument === "orchHits" || instrument === "timpani") {
+      if (instrument === "timpani" || fill.kind === "crash") {
+        if (!playRecorded(ctx, dest, time, fill.midi || 48, 0.9, v, instrument === "timpani" ? "timpani" : "crash")) playCrash(ctx, dest, noise, time, v);
+      } else if (!playRecorded(ctx, dest, time, fill.midi || 60, 0.45, v, "recHorn")) {
+        playOsc(ctx, dest, time, "sawtooth", midiToFreq(fill.midi || 60), 0.12 * v, 0.03, 0.08, 0.16);
+      }
+    } else if (instrument === "brass" || instrument === "choirHits") {
       playOsc(ctx, dest, time, "sawtooth", midiToFreq(fill.midi || 60), 0.12 * v, 0.03, 0.08, 0.16);
       playCrash(ctx, dest, noise, time, v * 0.4);
     } else {
@@ -350,6 +383,15 @@
     comp.connect(shaper);
     shaper.connect(fade);
     fade.connect(ctx.destination);
+    if (options.hallBuffer && global.StudioOrchestra) {
+      const hall = ctx.createConvolver();
+      hall.buffer = options.hallBuffer;
+      const wet = ctx.createGain();
+      wet.gain.value = global.StudioOrchestra.getReverbAmount();
+      master.connect(hall);
+      hall.connect(wet);
+      wet.connect(filter);
+    }
 
     const buses = {};
     SongCompose.LAYER_IDS.forEach((id) => {
@@ -373,7 +415,7 @@
     });
     events.bass.forEach((ev) => {
       if (ev.t >= length) return;
-      playBassNote(ctx, buses.bass, ev.t, ev.midi, Math.min(ev.dur, length - ev.t), ev.vel, ev.acid || song.layers.bass.instrument === "acid");
+      playBassNote(ctx, buses.bass, ev.t, ev.midi, Math.min(ev.dur, length - ev.t), ev.vel, ev.acid || song.layers.bass.instrument === "acid", song.layers.bass.instrument);
     });
     events.drums.forEach((ev) => {
       if (ev.t >= length) return;
@@ -396,6 +438,17 @@
     const duration = options.duration || song.lengthSec;
     const frames = Math.max(1, Math.round(duration * sampleRate));
     const ctx = new OfflineAudioContext(2, frames, sampleRate);
+    if (global.StudioOrchestra) {
+      const ids = global.StudioOrchestra.songInstrumentIds(song);
+      if (song.layers && song.layers.chords && song.layers.chords.instrument === "recStrings") {
+        ids.push("recViolin", "recViola", "recCello");
+      }
+      if (song.layers && (song.layers.drums.instrument === "orchPerc" || song.layers.fills.instrument === "orchHits" || song.layers.fills.instrument === "timpani")) {
+        ids.push("timpani", "snare", "crash", "recHorn");
+      }
+      if (ids.length) await global.StudioOrchestra.ensureInstruments(ids, ctx);
+      if (ids.length) options.hallBuffer = await global.StudioOrchestra.ensureReverb(ctx);
+    }
     scheduleSong(ctx, song, options);
     const buffer = await ctx.startRendering();
     return buffer;

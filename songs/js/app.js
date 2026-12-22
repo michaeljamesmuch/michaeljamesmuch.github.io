@@ -568,8 +568,35 @@
     els.saveStatus.textContent = name ? "Deleted “" + name + "”." : "Nothing to delete.";
   });
 
+  function syncHallUi() {
+    const slider = document.getElementById("hallReverb");
+    const value = document.getElementById("hallReverbValue");
+    if (!slider || !window.StudioOrchestra) return;
+    const pct = Math.round(StudioOrchestra.getReverbAmount() * 100);
+    slider.value = String(pct);
+    if (value) value.textContent = pct + "%";
+  }
+  const hallSlider = document.getElementById("hallReverb");
+  if (hallSlider) {
+    hallSlider.addEventListener("input", () => {
+      if (window.StudioOrchestra) StudioOrchestra.setReverbAmount(Number(hallSlider.value) / 100);
+      syncHallUi();
+    });
+  }
+  const hallDown = document.getElementById("hallReverbDown");
+  const hallUp = document.getElementById("hallReverbUp");
+  if (hallDown) hallDown.addEventListener("click", () => {
+    if (window.StudioOrchestra) StudioOrchestra.setReverbAmount(StudioOrchestra.getReverbAmount() - 0.05);
+    syncHallUi();
+  });
+  if (hallUp) hallUp.addEventListener("click", () => {
+    if (window.StudioOrchestra) StudioOrchestra.setReverbAmount(StudioOrchestra.getReverbAmount() + 0.05);
+    syncHallUi();
+  });
+
   renderChoices();
   syncCreateUi();
+  syncHallUi();
   refreshSaved();
   player.bindAudioUnlockListeners();
 

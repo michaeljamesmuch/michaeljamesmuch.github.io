@@ -1,0 +1,3269 @@
+{
+  "library": "VSCO 2 Community Edition",
+  "source": "https://github.com/sgossner/VSCO-2-CE",
+  "license": "CC0-1.0",
+  "format": "mp3",
+  "sampleRate": 44100,
+  "ir": {
+    "file": "ir/konsa-hall.mp3",
+    "name": "Helsinki Conservatory concert hall",
+    "source": "https://github.com/lehtoroni/kajahdus",
+    "license": "CC0-1.0"
+  },
+  "instruments": {
+    "violinSection": {
+      "id": "violinSection",
+      "name": "Recorded Violin Section",
+      "family": "strings",
+      "pan": -0.55,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 59,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_B2_v1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_B2_v2.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_G2_v1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_G2_v2.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_A3_v1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_A3_v2.mp3"
+            },
+            {
+              "midi": 79,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_G4_v1.mp3"
+            },
+            {
+              "midi": 79,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_G4_v2.mp3"
+            },
+            {
+              "midi": 86,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_D5_v1.mp3"
+            },
+            {
+              "midi": 86,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/sustain/VlnEns_susVib_D5_v2.mp3"
+            }
+          ],
+          "midiMin": 59,
+          "midiMax": 86,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 1
+        },
+        "pizzicato": {
+          "zones": [
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_B2_v1_rr2.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_G4_v2_rr2.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_G2_v1_rr1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_G4_v1_rr1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_G2_v1_rr2.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_G4_v1_rr2.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_G2_v2_rr1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_G4_v2_rr1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_G2_v2_rr2.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_A3_v1_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_B2_v1_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_B2_v2_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_B2_v2_rr2.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_D5_v1_rr1.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_D5_v1_rr2.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_D5_v2_rr1.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_D5_v2_rr2.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_A3_v1_rr2.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_A3_v2_rr1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/pizzicato/VlnEns_Pizz_A3_v2_rr2.mp3"
+            }
+          ],
+          "midiMin": 50,
+          "midiMax": 69,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        },
+        "spiccato": {
+          "zones": [
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_G2_v1_rr1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_G2_v1_rr2.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_G2_v2_rr1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_G2_v2_rr2.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_B2_v1_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_B2_v1_rr2.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_B2_v2_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_B2_v2_rr2.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_G4_v1_rr1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_A3_v1_rr1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_A3_v1_rr2.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_A3_v2_rr1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_A3_v2_rr2.mp3"
+            },
+            {
+              "midi": 79,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_G4_v1_rr2.mp3"
+            },
+            {
+              "midi": 79,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_G4_v2_rr1.mp3"
+            },
+            {
+              "midi": 79,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_G4_v2_rr2.mp3"
+            },
+            {
+              "midi": 86,
+              "vel": 1,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_D5_v1_rr1.mp3"
+            },
+            {
+              "midi": 86,
+              "vel": 1,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_D5_v1_rr2.mp3"
+            },
+            {
+              "midi": 86,
+              "vel": 2,
+              "rr": 1,
+              "file": "violinSection/spiccato/VlnEns_Spic_D5_v2_rr1.mp3"
+            },
+            {
+              "midi": 86,
+              "vel": 2,
+              "rr": 2,
+              "file": "violinSection/spiccato/VlnEns_Spic_D5_v2_rr2.mp3"
+            }
+          ],
+          "midiMin": 55,
+          "midiMax": 86,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "violaSection": {
+      "id": "violaSection",
+      "name": "Recorded Viola Section",
+      "family": "strings",
+      "pan": -0.22,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 48,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_C2_v2_1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_G2_v1_1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_G2_v2_1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_C2_v1_1.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_F3_v1_1.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_F3_v2_1.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_E4_v1_1.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_E4_v2_1.mp3"
+            },
+            {
+              "midi": 86,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_D5_v1_1.mp3"
+            },
+            {
+              "midi": 86,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/sustain/ViolaEns_susvib_D5_v2_1.mp3"
+            }
+          ],
+          "midiMin": 48,
+          "midiMax": 86,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 1
+        },
+        "pizzicato": {
+          "zones": [
+            {
+              "midi": 30,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_E4_v2_rr1.mp3"
+            },
+            {
+              "midi": 31,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_E4_v1_rr1.mp3"
+            },
+            {
+              "midi": 31,
+              "vel": 1,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_E4_v1_rr2.mp3"
+            },
+            {
+              "midi": 43,
+              "vel": 1,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_D5_v1_rr2.mp3"
+            },
+            {
+              "midi": 47,
+              "vel": 1,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_B2_v1_rr2.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_C2_v1_rr1.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 1,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_C2_v1_rr2.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_C2_v2_rr1.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 2,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_C2_v2_rr2.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 2,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_E4_v2_rr2.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_A3_v1_rr1.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 1,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_A3_v1_rr2.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_A3_v2_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_B2_v1_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 2,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_B2_v2_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 2,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_B2_v2_rr2.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 1,
+              "rr": 1,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_D5_v1_rr1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 2,
+              "rr": 2,
+              "file": "violaSection/pizzicato/ViolaEns_pizz_A3_v2_rr2.mp3"
+            }
+          ],
+          "midiMin": 30,
+          "midiMax": 69,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "celloSection": {
+      "id": "celloSection",
+      "name": "Recorded Cello Section",
+      "family": "strings",
+      "pan": 0.28,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 47,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_B1_v1_1.mp3"
+            },
+            {
+              "midi": 47,
+              "vel": 3,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_B1_v3_1.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_C1_v1_1.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 3,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_C1_v3_1.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_A2_v1_1.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 3,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_A2_v3_1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_G3_v1_1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 3,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_G3_v3_1.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_F4_v1_1.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 3,
+              "rr": 1,
+              "file": "celloSection/sustain/susvib_F4_v3_1.mp3"
+            }
+          ],
+          "midiMin": 47,
+          "midiMax": 77,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 1
+        },
+        "pizzicato": {
+          "zones": [
+            {
+              "midi": 36,
+              "vel": 2,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_C1_v2_RR1.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_F4_v1_RR1.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 2,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_F4_v2_RR2.mp3"
+            },
+            {
+              "midi": 47,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_B1_v1_RR1.mp3"
+            },
+            {
+              "midi": 47,
+              "vel": 1,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_B1_v1_RR2.mp3"
+            },
+            {
+              "midi": 47,
+              "vel": 2,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_B1_v2_RR1.mp3"
+            },
+            {
+              "midi": 47,
+              "vel": 2,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_B1_v2_RR2.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_C1_v1_RR1.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 1,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_C1_v1_RR2.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 2,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_C1_v2_RR2.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 1,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_F4_v1_RR2.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 2,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_F4_v2_RR1.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_A2_v1_RR1.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 1,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_A2_v1_RR2.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 2,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_A2_v2_RR1.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 2,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_A2_v2_RR2.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 1,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_G3_v1_RR1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 1,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_G3_v1_RR2.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 2,
+              "rr": 1,
+              "file": "celloSection/pizzicato/pizzT_G3_v2_RR1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 2,
+              "rr": 2,
+              "file": "celloSection/pizzicato/pizzT_G3_v2_RR2.mp3"
+            }
+          ],
+          "midiMin": 36,
+          "midiMax": 67,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "soloViolin": {
+      "id": "soloViolin",
+      "name": "Recorded Solo Violin",
+      "family": "strings",
+      "pan": -0.38,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 67,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_G4_p.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_G4_f.mp3"
+            },
+            {
+              "midi": 74,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_G3_p.mp3"
+            },
+            {
+              "midi": 74,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_G3_f.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_E5_p.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_E5_f.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_C6_p.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_C6_f.mp3"
+            },
+            {
+              "midi": 96,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_C7_p.mp3"
+            },
+            {
+              "midi": 96,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/sustain/LLVln_ArcoVib_C7_f.mp3"
+            }
+          ],
+          "midiMin": 67,
+          "midiMax": 96,
+          "velMin": 3,
+          "velMax": 6,
+          "rrMax": 1
+        },
+        "pizzicato": {
+          "zones": [
+            {
+              "midi": 35,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_C5_p_RR1.mp3"
+            },
+            {
+              "midi": 43,
+              "vel": 3,
+              "rr": 2,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_C5_p_RR2.mp3"
+            },
+            {
+              "midi": 43,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_C7_f.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_G3_p_RR1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_G3_f_RR1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 6,
+              "rr": 2,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_G3_f_RR2.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_A5_p_RR1.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 3,
+              "rr": 2,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_A5_p_RR2.mp3"
+            },
+            {
+              "midi": 64,
+              "vel": 3,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_E4_p_RR1.mp3"
+            },
+            {
+              "midi": 64,
+              "vel": 3,
+              "rr": 2,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_E4_p_RR2.mp3"
+            },
+            {
+              "midi": 64,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_E4_f_RR1.mp3"
+            },
+            {
+              "midi": 64,
+              "vel": 6,
+              "rr": 2,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_E4_f_RR2.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_C5_f_RR1.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 6,
+              "rr": 2,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_C5_f_RR2.mp3"
+            },
+            {
+              "midi": 81,
+              "vel": 6,
+              "rr": 1,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_A5_f_RR1.mp3"
+            },
+            {
+              "midi": 81,
+              "vel": 6,
+              "rr": 2,
+              "file": "soloViolin/pizzicato/LLVln_Pizz_A5_f_RR2.mp3"
+            }
+          ],
+          "midiMin": 35,
+          "midiMax": 81,
+          "velMin": 3,
+          "velMax": 6,
+          "rrMax": 2
+        }
+      }
+    },
+    "contrabass": {
+      "id": "contrabass",
+      "name": "Recorded Double Bass",
+      "family": "strings",
+      "pan": 0.48,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 30,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_Fs0_v1_rr1.mp3"
+            },
+            {
+              "midi": 36,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_C1_v1_rr1.mp3"
+            },
+            {
+              "midi": 36,
+              "vel": 3,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_C1_v3_rr1.mp3"
+            },
+            {
+              "midi": 42,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_Fs1_v1_rr1.mp3"
+            },
+            {
+              "midi": 42,
+              "vel": 3,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_Fs1_v3_rr1.mp3"
+            },
+            {
+              "midi": 49,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_Cs2_v1_rr1.mp3"
+            },
+            {
+              "midi": 49,
+              "vel": 3,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_Fs0_v3_rr1.mp3"
+            },
+            {
+              "midi": 49,
+              "vel": 3,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_Cs2_v3_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_B2_v1_rr1.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 3,
+              "rr": 1,
+              "file": "contrabass/sustain/BKCtbss_SusVib_B2_v3_rr1.mp3"
+            }
+          ],
+          "midiMin": 30,
+          "midiMax": 59,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 1
+        },
+        "pizzicato": {
+          "zones": [
+            {
+              "midi": 28,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_E0_v1_rr1.mp3"
+            },
+            {
+              "midi": 28,
+              "vel": 1,
+              "rr": 2,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_E0_v1_rr2.mp3"
+            },
+            {
+              "midi": 28,
+              "vel": 3,
+              "rr": 1,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_E0_v3_rr1.mp3"
+            },
+            {
+              "midi": 34,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_As0_v1_rr1.mp3"
+            },
+            {
+              "midi": 34,
+              "vel": 1,
+              "rr": 2,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_As0_v1_rr2.mp3"
+            },
+            {
+              "midi": 34,
+              "vel": 3,
+              "rr": 1,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_As0_v3_rr1.mp3"
+            },
+            {
+              "midi": 34,
+              "vel": 3,
+              "rr": 2,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_As0_v3_rr2.mp3"
+            },
+            {
+              "midi": 35,
+              "vel": 1,
+              "rr": 2,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_B2_v1_rr2.mp3"
+            },
+            {
+              "midi": 39,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_B2_v1_rr1.mp3"
+            },
+            {
+              "midi": 40,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_E1_v1_rr1.mp3"
+            },
+            {
+              "midi": 40,
+              "vel": 1,
+              "rr": 2,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_E1_v1_rr2.mp3"
+            },
+            {
+              "midi": 40,
+              "vel": 3,
+              "rr": 1,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_E1_v3_rr1.mp3"
+            },
+            {
+              "midi": 40,
+              "vel": 3,
+              "rr": 2,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_E0_v3_rr2.mp3"
+            },
+            {
+              "midi": 40,
+              "vel": 3,
+              "rr": 2,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_E1_v3_rr2.mp3"
+            },
+            {
+              "midi": 49,
+              "vel": 1,
+              "rr": 1,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_Cs2_v1_rr1.mp3"
+            },
+            {
+              "midi": 49,
+              "vel": 1,
+              "rr": 2,
+              "file": "contrabass/pizzicato/BKCtbss_Pizz_Cs2_v1_rr2.mp3"
+            }
+          ],
+          "midiMin": 28,
+          "midiMax": 49,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 2
+        }
+      }
+    },
+    "harp": {
+      "id": "harp",
+      "name": "Recorded Harp",
+      "family": "strings",
+      "pan": -0.12,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 41,
+              "vel": 5,
+              "rr": 1,
+              "file": "harp/sustain/KSHarp_F2_mf.mp3"
+            },
+            {
+              "midi": 47,
+              "vel": 6,
+              "rr": 1,
+              "file": "harp/sustain/KSHarp_E1_f.mp3"
+            },
+            {
+              "midi": 59,
+              "vel": 5,
+              "rr": 1,
+              "file": "harp/sustain/KSHarp_B3_mf.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 6,
+              "rr": 1,
+              "file": "harp/sustain/KSHarp_F7_f.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 5,
+              "rr": 1,
+              "file": "harp/sustain/KSHarp_C5_mf.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 5,
+              "rr": 1,
+              "file": "harp/sustain/KSHarp_F6_mf.mp3"
+            }
+          ],
+          "midiMin": 41,
+          "midiMax": 77,
+          "velMin": 5,
+          "velMax": 6,
+          "rrMax": 1
+        }
+      }
+    },
+    "flute": {
+      "id": "flute",
+      "name": "Recorded Flute",
+      "family": "woodwind",
+      "pan": -0.18,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/sustain/LDFlute_susvib_C3_v1_1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/sustain/LDFlute_susvib_A3_v1_1.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/sustain/LDFlute_susvib_E4_v1_1.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 1,
+              "rr": 2,
+              "file": "flute/sustain/LDFlute_susvib_E4_v1_2.mp3"
+            },
+            {
+              "midi": 88,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/sustain/LDFlute_susvib_E5_v1_1.mp3"
+            },
+            {
+              "midi": 88,
+              "vel": 1,
+              "rr": 2,
+              "file": "flute/sustain/LDFlute_susvib_E5_v1_2.mp3"
+            },
+            {
+              "midi": 96,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/sustain/LDFlute_susvib_C6_v1_1.mp3"
+            }
+          ],
+          "midiMin": 60,
+          "midiMax": 96,
+          "velMin": 1,
+          "velMax": 1,
+          "rrMax": 2
+        },
+        "staccato": {
+          "zones": [
+            {
+              "midi": 39,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_C6_v1_rr1.mp3"
+            },
+            {
+              "midi": 47,
+              "vel": 1,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_C6_v1_rr2.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_C5_v1_rr2.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_A3_v1_rr1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 1,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_A3_v1_rr2.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 3,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_A3_v3_rr1.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 3,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_A3_v3_rr2.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 3,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_C5_v3_rr1.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 3,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_C5_v3_rr2.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_E4_v1_rr1.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 1,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_E4_v1_rr2.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 3,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_E4_v3_rr1.mp3"
+            },
+            {
+              "midi": 76,
+              "vel": 3,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_E4_v3_rr2.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_C5_v1_rr1.mp3"
+            },
+            {
+              "midi": 88,
+              "vel": 1,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_E5_v1_rr1.mp3"
+            },
+            {
+              "midi": 88,
+              "vel": 1,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_E5_v1_rr2.mp3"
+            },
+            {
+              "midi": 88,
+              "vel": 3,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_E5_v3_rr1.mp3"
+            },
+            {
+              "midi": 88,
+              "vel": 3,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_E5_v3_rr2.mp3"
+            },
+            {
+              "midi": 96,
+              "vel": 2,
+              "rr": 1,
+              "file": "flute/staccato/LDFlute_stac_C6_v2_rr1.mp3"
+            },
+            {
+              "midi": 96,
+              "vel": 2,
+              "rr": 2,
+              "file": "flute/staccato/LDFlute_stac_C6_v2_rr2.mp3"
+            }
+          ],
+          "midiMin": 39,
+          "midiMax": 96,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 2
+        }
+      }
+    },
+    "oboe": {
+      "id": "oboe",
+      "name": "Recorded Oboe",
+      "family": "woodwind",
+      "pan": 0.08,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 65,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_F3_v1_Main.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_F3_v3_Main.mp3"
+            },
+            {
+              "midi": 70,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_As2_v1_Main.mp3"
+            },
+            {
+              "midi": 70,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_As2_v3_Main.mp3"
+            },
+            {
+              "midi": 74,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_D4_v1_Main.mp3"
+            },
+            {
+              "midi": 74,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_D4_v3_Main.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_As4_v1_Main.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_As4_v3_Main.mp3"
+            },
+            {
+              "midi": 89,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_F5_v1_Main.mp3"
+            },
+            {
+              "midi": 89,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/sustain/Oboe_Sus_F5_v3_Main.mp3"
+            }
+          ],
+          "midiMin": 65,
+          "midiMax": 89,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 1
+        },
+        "staccato": {
+          "zones": [
+            {
+              "midi": 25,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_F3_v3_rr1_Main.mp3"
+            },
+            {
+              "midi": 26,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_D4_v1_rr1_Main.mp3"
+            },
+            {
+              "midi": 27,
+              "vel": 1,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_As4_v1_rr2_Main.mp3"
+            },
+            {
+              "midi": 27,
+              "vel": 1,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_F5_v1_rr2_Main.mp3"
+            },
+            {
+              "midi": 27,
+              "vel": 3,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_F5_v3_rr2_Main.mp3"
+            },
+            {
+              "midi": 28,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_As4_v1_rr1_Main.mp3"
+            },
+            {
+              "midi": 29,
+              "vel": 1,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_F3_v1_rr2_Main.mp3"
+            },
+            {
+              "midi": 29,
+              "vel": 3,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_F3_v3_rr2_Main.mp3"
+            },
+            {
+              "midi": 32,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_F3_v1_rr1_Main.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_As2_v1_rr1_Main.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 1,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_As2_v1_rr2_Main.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_As2_v3_rr1_Main.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 3,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_As2_v3_rr2_Main.mp3"
+            },
+            {
+              "midi": 74,
+              "vel": 1,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_D4_v1_rr2_Main.mp3"
+            },
+            {
+              "midi": 74,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_D4_v3_rr1_Main.mp3"
+            },
+            {
+              "midi": 74,
+              "vel": 3,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_D4_v3_rr2_Main.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_As4_v3_rr1_Main.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 3,
+              "rr": 2,
+              "file": "oboe/staccato/Oboe_Stacc_As4_v3_rr2_Main.mp3"
+            },
+            {
+              "midi": 89,
+              "vel": 1,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_F5_v1_rr1_Main.mp3"
+            },
+            {
+              "midi": 89,
+              "vel": 3,
+              "rr": 1,
+              "file": "oboe/staccato/Oboe_Stacc_F5_v3_rr1_Main.mp3"
+            }
+          ],
+          "midiMin": 25,
+          "midiMax": 89,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 2
+        }
+      }
+    },
+    "clarinet": {
+      "id": "clarinet",
+      "name": "Recorded Clarinet",
+      "family": "woodwind",
+      "pan": 0.16,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_D2_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_As2_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_D2_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 70,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_As3_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 70,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_As3_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_As2_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_As4_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_As4_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 90,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_Fs5_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 90,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/sustain/DCClar_susLong_Fs5_v3_rr1_sum.mp3"
+            }
+          ],
+          "midiMin": 50,
+          "midiMax": 90,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 1
+        },
+        "staccato": {
+          "zones": [
+            {
+              "midi": 29,
+              "vel": 1,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_F5_v1_rr2_sum.mp3"
+            },
+            {
+              "midi": 30,
+              "vel": 1,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_As2_v1_rr2_sum.mp3"
+            },
+            {
+              "midi": 31,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_D2_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 32,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_As4_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 34,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_F5_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 34,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_As2_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 34,
+              "vel": 3,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_As2_v3_rr2_sum.mp3"
+            },
+            {
+              "midi": 35,
+              "vel": 1,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_D2_v1_rr2_sum.mp3"
+            },
+            {
+              "midi": 39,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_As2_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 1,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_As3_v1_rr1_sum.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 1,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_As3_v1_rr2_sum.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_D2_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 3,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_D2_v3_rr2_sum.mp3"
+            },
+            {
+              "midi": 70,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_As3_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 70,
+              "vel": 3,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_As3_v3_rr2_sum.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 1,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_As4_v1_rr2_sum.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_As4_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 82,
+              "vel": 3,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_As4_v3_rr2_sum.mp3"
+            },
+            {
+              "midi": 89,
+              "vel": 3,
+              "rr": 1,
+              "file": "clarinet/staccato/DCClar_stac_F5_v3_rr1_sum.mp3"
+            },
+            {
+              "midi": 89,
+              "vel": 3,
+              "rr": 2,
+              "file": "clarinet/staccato/DCClar_stac_F5_v3_rr2_sum.mp3"
+            }
+          ],
+          "midiMin": 29,
+          "midiMax": 89,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 2
+        }
+      }
+    },
+    "bassoon": {
+      "id": "bassoon",
+      "name": "Recorded Bassoon",
+      "family": "woodwind",
+      "pan": 0.32,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 45,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_A1_v1_1.mp3"
+            },
+            {
+              "midi": 45,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_A1_v2_1.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_As0_v1_1.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_As0_v2_1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_G2_v1_1.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_G2_v2_1.mp3"
+            },
+            {
+              "midi": 68,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_Gs3_v1_1.mp3"
+            },
+            {
+              "midi": 68,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_Gs3_v2_1.mp3"
+            },
+            {
+              "midi": 87,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/sustain/PSBassoon_Ds4_v2_1.mp3"
+            }
+          ],
+          "midiMin": 45,
+          "midiMax": 87,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 1
+        },
+        "staccato": {
+          "zones": [
+            {
+              "midi": 45,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_A1_v1_rr1.mp3"
+            },
+            {
+              "midi": 45,
+              "vel": 2,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_A1_v2_rr2.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_As0_v2_rr1.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 2,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_As0_v2_rr2.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_E2_v1_rr1.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 1,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_E2_v1_rr2.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_E2_v2_rr1.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 2,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_E2_v2_rr2.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 1,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_A1_v1_rr2.mp3"
+            },
+            {
+              "midi": 57,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_A1_v2_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_C3_v1_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_C3_v1_rr2.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_C3_v2_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 2,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_C3_v2_rr2.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_C4_v1_rr1.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 1,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_C4_v1_rr2.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassoon/staccato/PSBassoon_C4_v2_rr1.mp3"
+            },
+            {
+              "midi": 72,
+              "vel": 2,
+              "rr": 2,
+              "file": "bassoon/staccato/PSBassoon_C4_v2_rr2.mp3"
+            }
+          ],
+          "midiMin": 45,
+          "midiMax": 72,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "horn": {
+      "id": "horn",
+      "name": "Recorded French Horn",
+      "family": "brass",
+      "pan": -0.3,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/sustain/MOHorn_sus_D2_v1_1.mp3"
+            },
+            {
+              "midi": 51,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/sustain/MOHorn_sus_Ds1_v1_1.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/sustain/MOHorn_sus_A0_v1_1.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 3,
+              "rr": 1,
+              "file": "horn/sustain/MOHorn_sus_Ds1_v3_1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/sustain/MOHorn_sus_C3_v1_1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 4,
+              "rr": 1,
+              "file": "horn/sustain/MOHorn_sus_C3_v4_1.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 4,
+              "rr": 1,
+              "file": "horn/sustain/MOHorn_sus_D2_v4_1.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/sustain/MOHorn_sus_F4_v1_1.mp3"
+            }
+          ],
+          "midiMin": 50,
+          "midiMax": 77,
+          "velMin": 1,
+          "velMax": 4,
+          "rrMax": 1
+        },
+        "staccato": {
+          "zones": [
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_D2_v1_rr1.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 2,
+              "file": "horn/staccato/MOHorn_stac_D2_v1_rr2.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 3,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_D2_v3_rr1.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 3,
+              "rr": 2,
+              "file": "horn/staccato/MOHorn_stac_D2_v3_rr2.mp3"
+            },
+            {
+              "midi": 51,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_Ds1_v1_rr1.mp3"
+            },
+            {
+              "midi": 51,
+              "vel": 1,
+              "rr": 2,
+              "file": "horn/staccato/MOHorn_stac_Ds1_v1_rr2.mp3"
+            },
+            {
+              "midi": 51,
+              "vel": 2,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_Ds1_v2_rr1.mp3"
+            },
+            {
+              "midi": 51,
+              "vel": 2,
+              "rr": 2,
+              "file": "horn/staccato/MOHorn_stac_Ds1_v2_rr2.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_A0_v1_rr1.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 1,
+              "rr": 2,
+              "file": "horn/staccato/MOHorn_stac_A0_v1_rr2.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_C3_v1_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 2,
+              "file": "horn/staccato/MOHorn_stac_C3_v1_rr2.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 3,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_C3_v3_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 3,
+              "rr": 2,
+              "file": "horn/staccato/MOHorn_stac_C3_v3_rr2.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 1,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_F4_v1_rr1.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 1,
+              "rr": 2,
+              "file": "horn/staccato/MOHorn_stac_F4_v1_rr2.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 3,
+              "rr": 1,
+              "file": "horn/staccato/MOHorn_stac_F4_v3_rr1.mp3"
+            }
+          ],
+          "midiMin": 50,
+          "midiMax": 77,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 2
+        }
+      }
+    },
+    "trumpet": {
+      "id": "trumpet",
+      "name": "Recorded Trumpet",
+      "family": "brass",
+      "pan": 0.18,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 53,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_F2_v1_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_C3_v1_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_C3_v3_rr1.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_F2_v3_rr1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_G3_v1_rr1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_G3_v3_rr1.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_F4_v1_rr1.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_F4_v3_rr1.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_C5_v1_rr1.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/sustain/Sum_SHTrumpet_sus_C5_v3_rr1.mp3"
+            }
+          ],
+          "midiMin": 53,
+          "midiMax": 84,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 1
+        },
+        "staccato": {
+          "zones": [
+            {
+              "midi": 39,
+              "vel": 1,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_F2_v1_rr2.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 1,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_C3_v1_rr2.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_F2_v1_rr1.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_F2_v3_rr1.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 3,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_F2_v3_rr2.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_C3_v1_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_C3_v3_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 3,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_C3_v3_rr2.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_G3_v1_rr1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 1,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_G3_v1_rr2.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_G3_v3_rr1.mp3"
+            },
+            {
+              "midi": 67,
+              "vel": 3,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_G3_v3_rr2.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_F4_v1_rr1.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 1,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_F4_v1_rr2.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_F4_v3_rr1.mp3"
+            },
+            {
+              "midi": 77,
+              "vel": 3,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_F4_v3_rr2.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 1,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_C5_v1_rr1.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 1,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_C5_v1_rr2.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 3,
+              "rr": 1,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_C5_v3_rr1.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 3,
+              "rr": 2,
+              "file": "trumpet/staccato/Sum_SHTrumpet_stac_C5_v3_rr2.mp3"
+            }
+          ],
+          "midiMin": 39,
+          "midiMax": 84,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 2
+        }
+      }
+    },
+    "trombone": {
+      "id": "trombone",
+      "name": "Recorded Trombone",
+      "family": "brass",
+      "pan": 0.34,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 39,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_Ds1_v1_1.mp3"
+            },
+            {
+              "midi": 39,
+              "vel": 3,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_Ds1_v3_1.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_D2_v1_1.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 3,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_D2_v3_1.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_As0_v1_1.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 2,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_As0_v2_1.mp3"
+            },
+            {
+              "midi": 61,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_Cs3_v1_1.mp3"
+            },
+            {
+              "midi": 61,
+              "vel": 3,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_Cs3_v3_1.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_F3_v1_1.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 3,
+              "rr": 1,
+              "file": "trombone/sustain/tenortbn_sus_F3_v3_1.mp3"
+            }
+          ],
+          "midiMin": 39,
+          "midiMax": 65,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 1
+        },
+        "staccato": {
+          "zones": [
+            {
+              "midi": 34,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_As0_v1_rr1.mp3"
+            },
+            {
+              "midi": 34,
+              "vel": 1,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_As0_v1_rr2.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_As1_v1_rr1.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 1,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_As1_v1_rr2.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 4,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_As1_v4_rr2.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_F2_v1_rr1.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 1,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_F2_v1_rr2.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 4,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_As0_v4_rr1.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 4,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_F2_v4_rr1.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 4,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_As0_v4_rr2.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 4,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_F2_v4_rr2.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_As2_v1_rr1.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 1,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_As2_v1_rr2.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 4,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_As1_v4_rr1.mp3"
+            },
+            {
+              "midi": 58,
+              "vel": 4,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_As2_v4_r2.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 1,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_F3_v1_rr1.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 1,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_F3_v1_rr2.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 4,
+              "rr": 1,
+              "file": "trombone/staccato/tenortbn_stac_F3_v4_rr1.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 4,
+              "rr": 2,
+              "file": "trombone/staccato/tenortbn_stac_F3_v4_rr2.mp3"
+            }
+          ],
+          "midiMin": 34,
+          "midiMax": 65,
+          "velMin": 1,
+          "velMax": 4,
+          "rrMax": 2
+        }
+      }
+    },
+    "tuba": {
+      "id": "tuba",
+      "name": "Recorded Tuba",
+      "family": "brass",
+      "pan": 0.42,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 41,
+              "vel": 1,
+              "rr": 1,
+              "file": "tuba/sustain/Tuba3_sus_F0_v1_rr1_Mid.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 1,
+              "rr": 1,
+              "file": "tuba/sustain/Tuba3_sus_F1_v1_rr1_Mid.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 3,
+              "rr": 1,
+              "file": "tuba/sustain/Tuba3_sus_F1_v3_rr1_Mid.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 1,
+              "file": "tuba/sustain/Tuba3_sus_D2_v1_rr1_Mid.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 3,
+              "rr": 1,
+              "file": "tuba/sustain/Tuba3_sus_D2_v3_rr1_Mid.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 1,
+              "rr": 1,
+              "file": "tuba/sustain/Tuba3_sus_D3_v1_rr1_Mid.mp3"
+            }
+          ],
+          "midiMin": 41,
+          "midiMax": 62,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 1
+        },
+        "staccato": {
+          "zones": [
+            {
+              "midi": 26,
+              "vel": 2,
+              "rr": 2,
+              "file": "tuba/staccato/Tuba3_stac_D3_v2_rr2_Sum.mp3"
+            },
+            {
+              "midi": 29,
+              "vel": 1,
+              "rr": 1,
+              "file": "tuba/staccato/Tuba3_stac_F2_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 38,
+              "vel": 1,
+              "rr": 2,
+              "file": "tuba/staccato/Tuba3_stac_D3_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 1,
+              "rr": 1,
+              "file": "tuba/staccato/Tuba3_stac_F1_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 1,
+              "rr": 2,
+              "file": "tuba/staccato/Tuba3_stac_F1_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 2,
+              "rr": 1,
+              "file": "tuba/staccato/Tuba3_stac_F1_v2_rr1_Sum.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 2,
+              "rr": 2,
+              "file": "tuba/staccato/Tuba3_stac_F1_v2_rr2_Sum.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 1,
+              "rr": 1,
+              "file": "tuba/staccato/Tuba3_stac_As0_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 1,
+              "rr": 2,
+              "file": "tuba/staccato/Tuba3_stac_As0_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 2,
+              "rr": 1,
+              "file": "tuba/staccato/Tuba3_stac_As0_v2_rr1_Sum.mp3"
+            },
+            {
+              "midi": 46,
+              "vel": 2,
+              "rr": 2,
+              "file": "tuba/staccato/Tuba3_stac_As0_v2_rr2_Sum.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 1,
+              "file": "tuba/staccato/Tuba3_stac_D3_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 1,
+              "rr": 2,
+              "file": "tuba/staccato/Tuba3_stac_F2_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 2,
+              "rr": 1,
+              "file": "tuba/staccato/Tuba3_stac_F2_v2_rr1_Sum.mp3"
+            },
+            {
+              "midi": 53,
+              "vel": 2,
+              "rr": 2,
+              "file": "tuba/staccato/Tuba3_stac_F2_v2_rr2_Sum.mp3"
+            },
+            {
+              "midi": 62,
+              "vel": 2,
+              "rr": 1,
+              "file": "tuba/staccato/Tuba3_stac_D3_v2_rr1_Sum.mp3"
+            }
+          ],
+          "midiMin": 26,
+          "midiMax": 62,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "piano": {
+      "id": "piano",
+      "name": "Recorded Upright Piano",
+      "family": "keys",
+      "pan": 0.0,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 21,
+              "vel": 1,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn1_rr1_000.mp3"
+            },
+            {
+              "midi": 21,
+              "vel": 3,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn3_rr1_000.mp3"
+            },
+            {
+              "midi": 37,
+              "vel": 1,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn1_rr1_008.mp3"
+            },
+            {
+              "midi": 37,
+              "vel": 3,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn3_rr1_008.mp3"
+            },
+            {
+              "midi": 49,
+              "vel": 1,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn1_rr1_014.mp3"
+            },
+            {
+              "midi": 49,
+              "vel": 3,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn3_rr1_014.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 1,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn1_rr1_022.mp3"
+            },
+            {
+              "midi": 65,
+              "vel": 3,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn3_rr1_022.mp3"
+            },
+            {
+              "midi": 81,
+              "vel": 1,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn1_rr1_030.mp3"
+            },
+            {
+              "midi": 81,
+              "vel": 3,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn3_rr1_030.mp3"
+            },
+            {
+              "midi": 93,
+              "vel": 1,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn1_rr1_036.mp3"
+            },
+            {
+              "midi": 93,
+              "vel": 3,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn3_rr1_036.mp3"
+            },
+            {
+              "midi": 108,
+              "vel": 1,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn1_rr1_044.mp3"
+            },
+            {
+              "midi": 108,
+              "vel": 3,
+              "rr": 1,
+              "file": "piano/sustain/Player_dyn3_rr1_044.mp3"
+            }
+          ],
+          "midiMin": 21,
+          "midiMax": 108,
+          "velMin": 1,
+          "velMax": 3,
+          "rrMax": 1
+        }
+      }
+    },
+    "organ": {
+      "id": "organ",
+      "name": "Recorded Pipe Organ",
+      "family": "keys",
+      "pan": 0.0,
+      "kind": "pitched",
+      "articulations": {
+        "sustain": {
+          "zones": [
+            {
+              "midi": 36,
+              "vel": 1,
+              "rr": 1,
+              "file": "organ/sustain/NT5_Man3Quiet_122_rr1.mp3"
+            },
+            {
+              "midi": 36,
+              "vel": 2,
+              "rr": 1,
+              "file": "organ/sustain/Rode_Man3Open_01.mp3"
+            },
+            {
+              "midi": 51,
+              "vel": 1,
+              "rr": 1,
+              "file": "organ/sustain/NT5_Man3Quiet_137_rr1.mp3"
+            },
+            {
+              "midi": 63,
+              "vel": 2,
+              "rr": 1,
+              "file": "organ/sustain/Rode_Man3Open_16.mp3"
+            },
+            {
+              "midi": 66,
+              "vel": 1,
+              "rr": 1,
+              "file": "organ/sustain/NT5_Man3Quiet_152_rr1.mp3"
+            },
+            {
+              "midi": 66,
+              "vel": 2,
+              "rr": 1,
+              "file": "organ/sustain/Rode_Man3Open_31.mp3"
+            },
+            {
+              "midi": 69,
+              "vel": 2,
+              "rr": 1,
+              "file": "organ/sustain/Rode_Man3Open_46.mp3"
+            },
+            {
+              "midi": 81,
+              "vel": 1,
+              "rr": 1,
+              "file": "organ/sustain/NT5_Man3Quiet_167_rr1.mp3"
+            },
+            {
+              "midi": 96,
+              "vel": 1,
+              "rr": 1,
+              "file": "organ/sustain/NT5_Man3Quiet_182_rr1.mp3"
+            },
+            {
+              "midi": 96,
+              "vel": 2,
+              "rr": 1,
+              "file": "organ/sustain/Rode_Man3Open_61.mp3"
+            }
+          ],
+          "midiMin": 36,
+          "midiMax": 96,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 1
+        }
+      }
+    },
+    "timpani": {
+      "id": "timpani",
+      "name": "Recorded Timpani",
+      "family": "percussion",
+      "pan": 0.22,
+      "kind": "pitched",
+      "articulations": {
+        "hit": {
+          "zones": [
+            {
+              "midi": 41,
+              "vel": 1,
+              "rr": 1,
+              "file": "timpani/hit/Timpani1_Hit_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 1,
+              "rr": 2,
+              "file": "timpani/hit/Timpani1_Hit_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 3,
+              "rr": 1,
+              "file": "timpani/hit/Timpani1_Hit_v3_rr1_Sum.mp3"
+            },
+            {
+              "midi": 41,
+              "vel": 3,
+              "rr": 2,
+              "file": "timpani/hit/Timpani1_Hit_v3_rr2_Sum.mp3"
+            },
+            {
+              "midi": 45,
+              "vel": 1,
+              "rr": 1,
+              "file": "timpani/hit/Timpani2_Hit_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 45,
+              "vel": 1,
+              "rr": 2,
+              "file": "timpani/hit/Timpani2_Hit_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 45,
+              "vel": 4,
+              "rr": 1,
+              "file": "timpani/hit/Timpani2_Hit_v4_rr1_Sum.mp3"
+            },
+            {
+              "midi": 45,
+              "vel": 4,
+              "rr": 2,
+              "file": "timpani/hit/Timpani2_Hit_v4_rr2_Sum.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 1,
+              "rr": 1,
+              "file": "timpani/hit/Timpani3_Hit_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 1,
+              "rr": 2,
+              "file": "timpani/hit/Timpani3_Hit_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 4,
+              "rr": 1,
+              "file": "timpani/hit/Timpani3_Hit_v4_rr1_Sum.mp3"
+            },
+            {
+              "midi": 48,
+              "vel": 4,
+              "rr": 2,
+              "file": "timpani/hit/Timpani3_Hit_v4_rr2_Sum.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 1,
+              "rr": 1,
+              "file": "timpani/hit/Timpani4_Hit_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 1,
+              "rr": 2,
+              "file": "timpani/hit/Timpani4_Hit_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 4,
+              "rr": 1,
+              "file": "timpani/hit/Timpani4_Hit_v4_rr1_Sum.mp3"
+            },
+            {
+              "midi": 52,
+              "vel": 4,
+              "rr": 2,
+              "file": "timpani/hit/Timpani4_Hit_v4_rr2_Sum.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 1,
+              "file": "timpani/hit/Timpani5_Hit_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 1,
+              "rr": 2,
+              "file": "timpani/hit/Timpani5_Hit_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 4,
+              "rr": 1,
+              "file": "timpani/hit/Timpani5_Hit_v4_rr1_Sum.mp3"
+            },
+            {
+              "midi": 55,
+              "vel": 4,
+              "rr": 2,
+              "file": "timpani/hit/Timpani5_Hit_v4_rr2_Sum.mp3"
+            }
+          ],
+          "midiMin": 41,
+          "midiMax": 55,
+          "velMin": 1,
+          "velMax": 4,
+          "rrMax": 2
+        }
+      }
+    },
+    "crash": {
+      "id": "crash",
+      "name": "Recorded Crash Cymbal",
+      "family": "percussion",
+      "pan": 0.35,
+      "kind": "oneshot",
+      "articulations": {
+        "hit": {
+          "zones": [
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "crash/hit/cymbal-crash1_mf_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 2,
+              "file": "crash/hit/cymbal-crash1_mf_rr2.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 2,
+              "rr": 1,
+              "file": "crash/hit/cymbal-crash1_ff_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 2,
+              "rr": 2,
+              "file": "crash/hit/cymbal-crash1_ff_rr2.mp3"
+            }
+          ],
+          "midiMin": 60,
+          "midiMax": 60,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "susCymbal": {
+      "id": "susCymbal",
+      "name": "Recorded Suspended Cymbal",
+      "family": "percussion",
+      "pan": 0.4,
+      "kind": "oneshot",
+      "articulations": {
+        "hit": {
+          "zones": [
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 1,
+              "file": "susCymbal/hit/susCymb1-hit_mp_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 1,
+              "rr": 2,
+              "file": "susCymbal/hit/susCymb1-hit_mp_rr2.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 2,
+              "rr": 1,
+              "file": "susCymbal/hit/susCymb1-hit_f_rr1.mp3"
+            },
+            {
+              "midi": 60,
+              "vel": 2,
+              "rr": 2,
+              "file": "susCymbal/hit/susCymb1-hit_f_rr2.mp3"
+            }
+          ],
+          "midiMin": 60,
+          "midiMax": 60,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "bassDrum": {
+      "id": "bassDrum",
+      "name": "Recorded Bass Drum",
+      "family": "percussion",
+      "pan": 0.0,
+      "kind": "oneshot",
+      "articulations": {
+        "hit": {
+          "zones": [
+            {
+              "midi": 36,
+              "vel": 1,
+              "rr": 1,
+              "file": "bassDrum/hit/BDrumNewhit_v2_rr1_Sum.mp3"
+            },
+            {
+              "midi": 36,
+              "vel": 1,
+              "rr": 2,
+              "file": "bassDrum/hit/BDrumNewhit_v2_rr2_Sum.mp3"
+            },
+            {
+              "midi": 36,
+              "vel": 2,
+              "rr": 1,
+              "file": "bassDrum/hit/BDrumNewhit_v6_rr1_Sum.mp3"
+            },
+            {
+              "midi": 36,
+              "vel": 2,
+              "rr": 2,
+              "file": "bassDrum/hit/BDrumNewhit_v6_rr2_Sum.mp3"
+            }
+          ],
+          "midiMin": 36,
+          "midiMax": 36,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "snare": {
+      "id": "snare",
+      "name": "Recorded Concert Snare",
+      "family": "percussion",
+      "pan": -0.08,
+      "kind": "oneshot",
+      "articulations": {
+        "hit": {
+          "zones": [
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 1,
+              "file": "snare/hit/Snare2-HitSN_v3_rr1_Sum.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 1,
+              "rr": 2,
+              "file": "snare/hit/Snare2-HitSN_v3_rr2_Sum.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 2,
+              "rr": 1,
+              "file": "snare/hit/Snare2-HitSN_v7_rr1_Sum.mp3"
+            },
+            {
+              "midi": 50,
+              "vel": 2,
+              "rr": 2,
+              "file": "snare/hit/Snare2-HitSN_v7_rr2_Sum.mp3"
+            }
+          ],
+          "midiMin": 50,
+          "midiMax": 50,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "triangle": {
+      "id": "triangle",
+      "name": "Recorded Triangle",
+      "family": "percussion",
+      "pan": -0.28,
+      "kind": "oneshot",
+      "articulations": {
+        "hit": {
+          "zones": [
+            {
+              "midi": 84,
+              "vel": 1,
+              "rr": 1,
+              "file": "triangle/hit/Triangle3-Hit_v1_rr1_Sum.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 1,
+              "rr": 2,
+              "file": "triangle/hit/Triangle3-Hit_v1_rr2_Sum.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 2,
+              "rr": 1,
+              "file": "triangle/hit/Triangle3-Hit_v2_rr1_Sum.mp3"
+            },
+            {
+              "midi": 84,
+              "vel": 2,
+              "rr": 2,
+              "file": "triangle/hit/Triangle3-Hit_v2_rr2_Sum.mp3"
+            }
+          ],
+          "midiMin": 84,
+          "midiMax": 84,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 2
+        }
+      }
+    },
+    "gong": {
+      "id": "gong",
+      "name": "Recorded Gong",
+      "family": "percussion",
+      "pan": 0.12,
+      "kind": "oneshot",
+      "articulations": {
+        "hit": {
+          "zones": [
+            {
+              "midi": 40,
+              "vel": 1,
+              "rr": 1,
+              "file": "gong/hit/gongHit_mf.mp3"
+            },
+            {
+              "midi": 40,
+              "vel": 2,
+              "rr": 1,
+              "file": "gong/hit/gongHit_f.mp3"
+            }
+          ],
+          "midiMin": 40,
+          "midiMax": 40,
+          "velMin": 1,
+          "velMax": 2,
+          "rrMax": 1
+        }
+      }
+    }
+  },
+  "fileCount": 452,
+  "bytes": 4860480
+}

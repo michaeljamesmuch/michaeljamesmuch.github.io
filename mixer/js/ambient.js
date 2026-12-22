@@ -22,6 +22,11 @@
     { id: "mellotron", name: "Mellotron", group: "historic" },
     { id: "wind", name: "Wind in Leaves", group: "nature" },
     { id: "ocean", name: "Ocean Waves", group: "nature" },
+    { id: "recAmbViolin", name: "Recorded Violin Section", group: "orchestra" },
+    { id: "recAmbCello", name: "Recorded Cello Section", group: "orchestra" },
+    { id: "recAmbFlute", name: "Recorded Flute", group: "orchestra" },
+    { id: "recAmbHorn", name: "Recorded French Horn", group: "orchestra" },
+    { id: "recAmbOrgan", name: "Recorded Pipe Organ", group: "orchestra" },
   ];
   const AMBIENT_VOICE_GROUPS = [
     { id: "pads", name: "Pads" },
@@ -29,6 +34,7 @@
     { id: "choir", name: "Human Choir" },
     { id: "historic", name: "Historic" },
     { id: "nature", name: "Nature" },
+    { id: "orchestra", name: "Recorded Orchestra" },
   ];
   const VOCAL_CHOIR_IDS = ["trio", "smallChoir", "largeChoir"];
   const EDM_VOICE_IDS = ["house-trance", "progressive-edm", "deep-house", "electro-edm", "future-bass"];

@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>DJ recorded orchestra unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../../samples/orchestra.js"></script>
+  <script src="../js/synth.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      const S = DjSynth;
+      assert("orchestra bank is available", S.BANKS.some((bank) => bank.id === "orchestra"), S.BANKS.map((b) => b.id).join(","));
+      assert("existing beat bank still has 8 loops", S.bankItems("beats").length === 8, String(S.bankItems("beats").length));
+      assert("orchestra bank has recorded hits and swells", S.bankItems("orchestra").length >= 6, String(S.bankItems("orchestra").length));
+      const ids = ["orchTimpani", "orchCrash", "orchHornStab", "orchStrings"];
+      for (const id of ids) {
+        const rendered = await S.renderItem(id, 44100);
+        const stats = S.bufferStats(rendered.buffer);
+        assert(id + " renders non-silent recorded audio", stats.rms > 0.008 && stats.peak > 0.03, JSON.stringify(stats));
+        assert(id + " does not hard-clip", stats.peak <= 1.001, JSON.stringify(stats));
+      }
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "dj orchestra tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

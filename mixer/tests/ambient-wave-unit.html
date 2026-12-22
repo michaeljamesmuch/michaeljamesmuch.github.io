@@ -47,7 +47,7 @@
     assert("EDM voices sit beside Goa Trance", A.AMBIENT_VOICE_IDS.indexOf("house-trance") === A.AMBIENT_VOICE_IDS.indexOf("goa") + 1, A.AMBIENT_VOICE_IDS.join(","));
     assert("voice groups keep Trance and EDM together", A.AMBIENT_VOICES.filter((v) => v.group === "edm").map((v) => v.id).join(",") === "goa,house-trance,progressive-edm,deep-house,electro-edm,future-bass", A.AMBIENT_VOICES.map((v) => v.id + ":" + v.group).join(","));
     assert("Historic group lists the five invented instruments", A.AMBIENT_VOICES.filter((v) => v.group === "historic").map((v) => v.id).join(",") === "theremin,ondes-martenot,trautonium,glass-armonica,mellotron", A.AMBIENT_VOICES.map((v) => v.id + ":" + v.group).join(","));
-    assert("voice groups stay Pads, Trance and EDM, Human Choir, Historic, Nature", A.AMBIENT_VOICE_GROUPS.map((g) => g.name).join(",") === "Pads,Trance & EDM,Human Choir,Historic,Nature", A.AMBIENT_VOICE_GROUPS.map((g) => g.name).join(","));
+    assert("voice groups stay Pads, Trance and EDM, Human Choir, Historic, Nature, Recorded Orchestra", A.AMBIENT_VOICE_GROUPS.map((g) => g.name).join(",") === "Pads,Trance & EDM,Human Choir,Historic,Nature,Recorded Orchestra", A.AMBIENT_VOICE_GROUPS.map((g) => g.name).join(","));
     assert("Historic voices sit between Human Choir and Nature", A.AMBIENT_VOICE_IDS.indexOf("theremin") === A.AMBIENT_VOICE_IDS.indexOf("largeChoir") + 1 && A.AMBIENT_VOICE_IDS.indexOf("wind") === A.AMBIENT_VOICE_IDS.indexOf("mellotron") + 1, A.AMBIENT_VOICE_IDS.join(","));
 
     const mid = A.yToMidi(0.5, 48, "octave");

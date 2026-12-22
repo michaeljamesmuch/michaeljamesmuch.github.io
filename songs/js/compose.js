@@ -20,15 +20,15 @@
     { id: "goa", name: "Goa Trance", bpm: 140, scale: "phrygian", drums: "goa", bass: "acid", chords: "goaPad", melody: "goaLead", fills: "goaFills" },
     { id: "house", name: "House", bpm: 124, scale: "mixolydian", drums: "house", bass: "houseBass", chords: "stab", melody: "rhodes", fills: "houseFills" },
     { id: "edm", name: "EDM", bpm: 128, scale: "minor", drums: "edm", bass: "edmBass", chords: "future", melody: "edmLead", fills: "edmFills" },
-    { id: "ambient", name: "Ambient", bpm: 78, scale: "lydian", drums: "ambient", bass: "softBass", chords: "strings", melody: "theremin", fills: "air" },
-    { id: "cinematic", name: "Cinematic / Orchestral", bpm: 88, scale: "minor", drums: "cinematic", bass: "softBass", chords: "choir", melody: "choirLead", fills: "brass" },
+    { id: "ambient", name: "Ambient", bpm: 78, scale: "lydian", drums: "ambient", bass: "recBass", chords: "recStrings", melody: "recFlute", fills: "air" },
+    { id: "cinematic", name: "Cinematic / Orchestral", bpm: 88, scale: "minor", drums: "orchPerc", bass: "recBass", chords: "recStrings", melody: "recViolin", fills: "orchHits" },
     { id: "lofi", name: "Lo-Fi", bpm: 84, scale: "dorian", drums: "lofi", bass: "softBass", chords: "rhodes", melody: "rhodes", fills: "lofiFills" },
     { id: "hiphop", name: "Hip-Hop", bpm: 92, scale: "minor", drums: "boom", bass: "softBass", chords: "rhodes", melody: "sax", fills: "boomFills" },
     { id: "progressive", name: "Progressive", bpm: 126, scale: "minor", drums: "house", bass: "houseBass", chords: "pad", melody: "goaLead", fills: "edmFills" },
     { id: "deephouse", name: "Deep House", bpm: 120, scale: "dorian", drums: "house", bass: "houseBass", chords: "rhodes", melody: "rhodes", fills: "houseFills" },
     { id: "breakbeat", name: "Breakbeat", bpm: 132, scale: "minor", drums: "break", bass: "edmBass", chords: "stab", melody: "edmLead", fills: "breakFills" },
     { id: "funk", name: "Funk", bpm: 110, scale: "mixolydian", drums: "funk", bass: "houseBass", chords: "stab", melody: "sax", fills: "funkFills" },
-    { id: "choral", name: "Choral Ambient", bpm: 72, scale: "major", drums: "ambient", bass: "softBass", chords: "choir", melody: "choirLead", fills: "choirHits" },
+    { id: "choral", name: "Choral Ambient", bpm: 72, scale: "major", drums: "ambient", bass: "recBass", chords: "recOrgan", melody: "choirLead", fills: "orchHits" },
   ];
 
   const MOODS = [
@@ -49,6 +49,15 @@
       { id: "rhodes", name: "Rhodes" },
       { id: "sax", name: "Saxophone" },
       { id: "marimba", name: "Marimba" },
+      { id: "recViolin", name: "Recorded Violin Section" },
+      { id: "recSoloViolin", name: "Recorded Solo Violin" },
+      { id: "recFlute", name: "Recorded Flute" },
+      { id: "recOboe", name: "Recorded Oboe" },
+      { id: "recClarinet", name: "Recorded Clarinet" },
+      { id: "recTrumpet", name: "Recorded Trumpet" },
+      { id: "recHorn", name: "Recorded French Horn" },
+      { id: "recPiano", name: "Recorded Upright Piano" },
+      { id: "recHarp", name: "Recorded Harp" },
     ],
     chords: [
       { id: "strings", name: "Ambient Strings" },
@@ -60,12 +69,24 @@
       { id: "spaceChoir", name: "Space Choir" },
       { id: "stab", name: "House Stabs" },
       { id: "future", name: "Future Bass" },
+      { id: "recStrings", name: "Recorded String Section" },
+      { id: "recViolin", name: "Recorded Violin Section" },
+      { id: "recViola", name: "Recorded Viola Section" },
+      { id: "recCello", name: "Recorded Cello Section" },
+      { id: "recOrgan", name: "Recorded Pipe Organ" },
+      { id: "recPiano", name: "Recorded Upright Piano" },
+      { id: "recHarp", name: "Recorded Harp" },
+      { id: "recHorn", name: "Recorded French Horn" },
     ],
     bass: [
       { id: "acid", name: "Goa Acid Bass" },
       { id: "houseBass", name: "Deep House Bass" },
       { id: "edmBass", name: "EDM Bass" },
       { id: "softBass", name: "Warm Bass" },
+      { id: "recBass", name: "Recorded Double Bass" },
+      { id: "recCello", name: "Recorded Cello Section" },
+      { id: "recBassoon", name: "Recorded Bassoon" },
+      { id: "recTuba", name: "Recorded Tuba" },
     ],
     drums: [
       { id: "goa", name: "Goa Roll" },
@@ -77,6 +98,7 @@
       { id: "boom", name: "Boom-Bap" },
       { id: "break", name: "Breakbeat" },
       { id: "funk", name: "Funk Kit" },
+      { id: "orchPerc", name: "Recorded Orchestral Percussion" },
     ],
     fills: [
       { id: "goaFills", name: "Trance Fills" },
@@ -89,6 +111,8 @@
       { id: "breakFills", name: "Break Fills" },
       { id: "funkFills", name: "Funk Percussion" },
       { id: "choirHits", name: "Choir Hits" },
+      { id: "orchHits", name: "Recorded Orchestra Hits" },
+      { id: "timpani", name: "Recorded Timpani" },
     ],
   };
 
@@ -298,6 +322,11 @@
       if (e !== "low" && step % 16 === 8) on("tom", 0.55);
       if (e === "high" && (step % 16 === 4 || step % 16 === 12)) on("snare", 0.45);
       if (section === "main" && step % 32 === 0) on("crash", 0.4);
+    } else if (kit === "orchPerc") {
+      if (step % 16 === 0) on("timpani", e === "low" ? 0.45 : 0.8);
+      if (e !== "low" && step % 16 === 8) on("timpani", 0.62);
+      if (e === "high" && (step % 16 === 4 || step % 16 === 12)) on("orchSnare", 0.5);
+      if (section === "main" && step % 32 === 0) on("orchCrash", 0.42);
     } else if (kit === "lofi" || kit === "boom") {
       const k = kit === "boom" ? [0, 6, 10] : [0, 7, 10];
       if (e !== "low" && k.indexOf(step % 16) >= 0) on("kick", step % 16 === 0 ? 1 : 0.75);

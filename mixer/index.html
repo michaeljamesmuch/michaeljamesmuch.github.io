@@ -12,7 +12,7 @@
   <div class="studio" id="studio">
     <header class="topbar">
       <div class="brand">
-        <p class="eyebrow">Recording console · copyright-safe original synthesis</p>
+        <p class="eyebrow">Recording console · synthesis plus recorded orchestra</p>
         <h1>Michael's Studio Mixer</h1>
         <p class="lede">Shape original soundtracks for basketball photo slideshows. One beat every 0.50 seconds at 120 BPM.</p>
       </div>
@@ -115,7 +115,28 @@
         <label class="select-label" for="assignSelect">Assign rhythm to
           <select id="assignSelect"></select>
         </label>
+        <label class="select-label" for="articulationSelect">Recorded articulation
+          <select id="articulationSelect">
+            <option value="auto">Auto · short notes use staccato or pizzicato</option>
+            <option value="sustain">Sustain · long bowed or blown notes</option>
+            <option value="staccato">Staccato · short woodwind and brass notes</option>
+            <option value="pizzicato">Pizzicato · plucked strings</option>
+            <option value="spiccato">Spiccato · bouncing violin bows</option>
+          </select>
+        </label>
       </div>
+      <div class="control-row" id="hallReverbRow">
+        <button type="button" class="btn nudge" id="hallReverbDown" aria-label="Decrease hall reverb">−</button>
+        <div class="control-main">
+          <label class="slider-label" for="hallReverb">
+            <span>Hall Reverb · recorded concert hall</span>
+            <strong id="hallReverbValue">28%</strong>
+          </label>
+          <input type="range" id="hallReverb" min="0" max="100" step="1" value="28" />
+        </div>
+        <button type="button" class="btn nudge" id="hallReverbUp" aria-label="Increase hall reverb">+</button>
+      </div>
+      <p class="hint" id="orchestraStatus">Recorded orchestra sounds load only when you choose them. Synthesized voices stay available.</p>
       <h3 class="grid-title">Track 1 · Beat Grid</h3>
       <div class="seq-scroll" id="beatGrid"></div>
       <h3 class="grid-title">Instrument Tracks</h3>
@@ -357,12 +378,13 @@
     </section>
 
     <footer class="foot">
-      <p>All built-in tracks and sequencer voices are original Web Audio synthesis — no samples, no copyrighted recordings. Press Play to hear the full mix immediately.</p>
+      <p>Synthesized voices remain original Web Audio. Recorded orchestra sounds come from VSCO 2 Community Edition by Versilian Studios, released under CC0. Hall reverb uses a CC0 concert-hall impulse from the Kajahdus collection. Press Play to hear the full mix immediately.</p>
     </footer>
   </div>
 
   <input type="file" id="hiddenFile" accept="audio/wav,audio/mpeg,audio/mp3,audio/*" hidden />
 
+  <script src="../samples/orchestra.js"></script>
   <script src="js/patterns.js"></script>
   <script src="js/ambient.js"></script>
   <script src="js/mixdown.js"></script>

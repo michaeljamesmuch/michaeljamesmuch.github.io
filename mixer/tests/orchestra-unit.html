@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Recorded orchestra unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../../samples/orchestra.js"></script>
+  <script src="../js/patterns.js"></script>
+  <script src="../js/ambient.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    function stats(buffer) {
+      let peak = 0;
+      let sumSq = 0;
+      let count = 0;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const data = buffer.getChannelData(c);
+        for (let i = 0; i < data.length; i++) {
+          peak = Math.max(peak, Math.abs(data[i]));
+          sumSq += data[i] * data[i];
+          count += 1;
+        }
+      }
+      return { peak, rms: Math.sqrt(sumSq / Math.max(1, count)) };
+    }
+
+    async function finish() {
+      const O = StudioOrchestra;
+      const manifest = await O.loadManifest();
+      assert("manifest loads VSCO 2 CE under CC0", manifest.license === "CC0-1.0" && manifest.library.indexOf("VSCO 2") >= 0, JSON.stringify({ license: manifest.license, library: manifest.library }));
+      assert("hall impulse is marked CC0", manifest.ir && manifest.ir.license === "CC0-1.0", JSON.stringify(manifest.ir));
+      const needed = ["violinSection", "violaSection", "celloSection", "soloViolin", "contrabass", "flute", "oboe", "clarinet", "bassoon", "horn", "trumpet", "trombone", "tuba", "timpani", "crash", "piano", "organ", "harp"];
+      assert("orchestra covers strings, woodwinds, brass, percussion, keys, and harp", needed.every((id) => manifest.instruments[id]), Object.keys(manifest.instruments).join(","));
+      assert("violin section includes sustain, pizzicato, and spiccato", ["sustain", "pizzicato", "spiccato"].every((art) => manifest.instruments.violinSection.articulations[art]), Object.keys(manifest.instruments.violinSection.articulations).join(","));
+      assert("flute includes sustain and staccato", manifest.instruments.flute.articulations.sustain && manifest.instruments.flute.articulations.staccato, "");
+      assert("mixer lists recorded violin as a selectable voice", StudioPatterns.SEQ_VOICE_IDS.indexOf("recViolin") >= 0, StudioPatterns.SEQ_VOICE_IDS.join(","));
+      assert("ambient pad lists recorded orchestra voices", StudioAmbient.AMBIENT_VOICE_IDS.indexOf("recAmbCello") >= 0, StudioAmbient.AMBIENT_VOICE_IDS.join(","));
+
+      const ctx = new OfflineAudioContext(2, 44100, 44100);
+      await O.ensureInstrument("recViolin", ctx);
+      assert("violin samples decode into the audio context", O.isReady("recViolin", ctx), "");
+      const soft = O.selectZone("recViolin", 69, 0.15, "sustain", { rr: 1, duration: 1 });
+      const loud = O.selectZone("recViolin", 69, 0.95, "sustain", { rr: 1, duration: 1 });
+      assert("soft and loud violin notes choose different velocity layers", soft && loud && soft.vel !== loud.vel, JSON.stringify({ soft, loud }));
+      O.resetRoundRobin();
+      const rr1 = O.selectZone("recViolin", 67, 0.9, "pizzicato", { duration: 0.2 });
+      const rr2 = O.selectZone("recViolin", 67, 0.9, "pizzicato", { duration: 0.2 });
+      assert("repeated pizzicato notes advance round robin", rr1 && rr2 && rr1.rr !== rr2.rr, JSON.stringify({ rr1: rr1 && rr1.rr, rr2: rr2 && rr2.rr }));
+      const shortArt = O.chooseArticulation(manifest.instruments.violinSection, "auto", 0.18);
+      assert("short violin notes choose a short articulation", shortArt === "spiccato" || shortArt === "pizzicato", shortArt);
+
+      const dest = ctx.createGain();
+      dest.connect(ctx.destination);
+      const played = O.play(ctx, dest, 0.02, 69, 0.7, 0.85, "recViolin", { articulation: "sustain", humanize: false });
+      assert("recorded violin playback starts a sample voice", !!played, "");
+      const rendered = await ctx.startRendering();
+      const violinStats = stats(rendered);
+      assert("recorded violin produces non-silent audio", violinStats.rms > 0.005 && violinStats.peak > 0.02, JSON.stringify(violinStats));
+      assert("recorded violin stays below clipping", violinStats.peak <= 1.001, JSON.stringify(violinStats));
+
+      const dryCtx = new OfflineAudioContext(2, 44100 * 2, 44100);
+      await O.ensureInstrument("recCello", dryCtx);
+      const dryDest = dryCtx.createGain();
+      dryDest.connect(dryCtx.destination);
+      O.setReverbAmount(0);
+      O.play(dryCtx, dryDest, 0.02, 48, 0.6, 0.8, "recCello", { articulation: "sustain", humanize: false });
+      const dryBuf = await dryCtx.startRendering();
+      const dryStats = stats(dryBuf);
+
+      const wetCtx = new OfflineAudioContext(2, 44100 * 2, 44100);
+      await O.ensureInstrument("recCello", wetCtx);
+      const wetMaster = wetCtx.createGain();
+      const wetFilter = wetCtx.createGain();
+      wetMaster.connect(wetFilter);
+      wetFilter.connect(wetCtx.destination);
+      O.setReverbAmount(0.7);
+      await O.attachHall(wetCtx, wetMaster, wetFilter);
+      O.play(wetCtx, wetMaster, 0.02, 48, 0.6, 0.8, "recCello", { articulation: "sustain", humanize: false });
+      const wetBuf = await wetCtx.startRendering();
+      const wetStats = stats(wetBuf);
+      const dryTail = statsSlice(dryBuf, 1.2, 1.8);
+      const wetTail = statsSlice(wetBuf, 1.2, 1.8);
+      assert("hall reverb adds a tail after the dry cello note", wetTail.rms > dryTail.rms + 0.0004, JSON.stringify({ dryTail, wetTail, dryStats, wetStats }));
+      assert("hall reverb render stays below clipping", wetStats.peak <= 1.001, JSON.stringify(wetStats));
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    function statsSlice(buffer, startSec, endSec) {
+      const start = Math.floor(startSec * buffer.sampleRate);
+      const end = Math.min(buffer.length, Math.floor(endSec * buffer.sampleRate));
+      let sumSq = 0;
+      let count = 0;
+      const data = buffer.getChannelData(0);
+      for (let i = start; i < end; i++) {
+        sumSq += data[i] * data[i];
+        count += 1;
+      }
+      return { rms: Math.sqrt(sumSq / Math.max(1, count)) };
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "orchestra tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>

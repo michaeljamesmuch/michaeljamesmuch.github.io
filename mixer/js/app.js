@@ -74,6 +74,12 @@
     btnQuickFill: document.getElementById("btnQuickFill"),
     scaleSelect: document.getElementById("scaleSelect"),
     voiceSelect: document.getElementById("voiceSelect"),
+    articulationSelect: document.getElementById("articulationSelect"),
+    hallReverb: document.getElementById("hallReverb"),
+    hallReverbValue: document.getElementById("hallReverbValue"),
+    hallReverbDown: document.getElementById("hallReverbDown"),
+    hallReverbUp: document.getElementById("hallReverbUp"),
+    orchestraStatus: document.getElementById("orchestraStatus"),
     assignSelect: document.getElementById("assignSelect"),
     beatGrid: document.getElementById("beatGrid"),
     melodyGrid: document.getElementById("melodyGrid"),
@@ -694,6 +700,7 @@
           engine.sequencer.liveVoice = sel.value;
           renderKeysVoices();
         }
+        loadRecordedVoice(sel.value);
         fillSelects();
         renderAssignButtons();
         renderInstrumentTracks();
@@ -805,6 +812,7 @@
         engine.sequencer.liveVoice = voice.id;
         if (KEYS_VOICES.indexOf(voice.id) >= 0) engine.sequencer.keysVoice = voice.id;
         renderKeysVoices();
+        loadRecordedVoice(voice.id);
       });
       els.keysVoiceRow.appendChild(btn);
     });
@@ -1476,6 +1484,26 @@
     renderSequencer();
     drawAmbientPad();
   });
+  async function loadRecordedVoice(voice) {
+    if (!window.StudioOrchestra || !StudioOrchestra.isRecordedVoice(voice)) return;
+    if (els.orchestraStatus) els.orchestraStatus.textContent = "Loading recorded " + voiceName(voice) + "…";
+    try {
+      engine.unlockAudioSync();
+      await StudioOrchestra.ensureInstrument(voice, engine.ctx);
+      await engine.ensureHallReverb();
+      if (els.orchestraStatus) els.orchestraStatus.textContent = voiceName(voice) + " is loaded and ready to play.";
+    } catch (err) {
+      if (els.orchestraStatus) els.orchestraStatus.textContent = "Could not load that recorded instrument. The synthesized voices still work.";
+    }
+  }
+
+  function syncHallReverbUi() {
+    if (!els.hallReverb) return;
+    const pct = Math.round((window.StudioOrchestra ? StudioOrchestra.getReverbAmount() : 0.28) * 100);
+    els.hallReverb.value = String(pct);
+    if (els.hallReverbValue) els.hallReverbValue.textContent = pct + "%";
+  }
+
   els.voiceSelect.addEventListener("change", () => {
     engine.setInstrumentVoice("melody", els.voiceSelect.value);
     if (KEYS_VOICES.indexOf(engine.sequencer.voice) >= 0) engine.sequencer.keysVoice = engine.sequencer.voice;
@@ -1485,7 +1513,26 @@
     renderInstrumentTracks();
     renderChannels();
     renderKeysVoices();
+    loadRecordedVoice(engine.sequencer.voice);
   });
+  if (els.articulationSelect) {
+    els.articulationSelect.addEventListener("change", () => {
+      if (window.StudioOrchestra) StudioOrchestra.setArticulation(els.articulationSelect.value);
+    });
+  }
+  function nudgeHall(delta) {
+    const next = Math.max(0, Math.min(100, Number(els.hallReverb.value) + delta));
+    engine.setHallReverb(next / 100);
+    syncHallReverbUi();
+  }
+  if (els.hallReverb) {
+    els.hallReverb.addEventListener("input", () => {
+      engine.setHallReverb(Number(els.hallReverb.value) / 100);
+      syncHallReverbUi();
+    });
+  }
+  if (els.hallReverbDown) els.hallReverbDown.addEventListener("click", () => nudgeHall(-5));
+  if (els.hallReverbUp) els.hallReverbUp.addEventListener("click", () => nudgeHall(5));
   els.assignSelect.addEventListener("change", () => setAssignTarget(els.assignSelect.value));
   els.btnModeBeatbox.addEventListener("click", () => setVoiceMode("beatbox"));
   els.btnModeDotDash.addEventListener("click", () => setVoiceMode("dotdash"));
@@ -1765,6 +1812,7 @@
           engine.setAmbientVoice(voice.id);
           renderAmbientPad();
           renderChannels();
+          loadRecordedVoice(voice.id);
         });
         els.ambientVoiceRow.appendChild(btn);
       });

@@ -709,6 +709,11 @@
   }
 
   function playKeyedVoice(ctx, dest, time, midi, duration, vel, voice) {
+    const Orchestra = global.StudioOrchestra;
+    if (Orchestra && Orchestra.isRecordedVoice(voice) && Orchestra.isReady(voice, ctx)) {
+      Orchestra.play(ctx, dest, time, midi, duration, vel, voice);
+      return;
+    }
     if (voice === "piano") playPiano(ctx, dest, time, midi, duration, vel);
     else if (voice === "organ") playOrgan(ctx, dest, time, midi, duration, vel);
     else if (voice === "synth") playPolySynth(ctx, dest, time, midi, duration, vel);
@@ -2089,6 +2094,11 @@
   }
 
   function createAmbientVoice(ctx, dest, voiceId, scale, bpm) {
+    const Orchestra = global.StudioOrchestra;
+    if (Orchestra && Orchestra.isRecordedVoice(voiceId)) {
+      const recorded = Orchestra.createAmbientVoice(ctx, dest, voiceId);
+      if (recorded) return recorded;
+    }
     const spec = ambientVoiceSpec(voiceId);
     if (spec.vocal) return createVocalAmbientVoice(ctx, dest, voiceId, spec, scale);
     if (spec.nature) return createNatureAmbientVoice(ctx, dest, voiceId, spec);
@@ -2264,6 +2274,9 @@
     (nodes.extras || []).forEach((node) => {
       try { node.stop(t + 0.05); } catch (e) {}
     });
+    if (nodes.src) {
+      try { nodes.src.stop(t + 0.05); } catch (e) {}
+    }
     try { if (nodes.chorusLfo) nodes.chorusLfo.stop(t + 0.05); } catch (e) {}
   }
 
@@ -2405,6 +2418,11 @@
       applyNatureTone(nodes, x, y, t, false);
       return;
     }
+    if (nodes.recorded && global.StudioOrchestra) {
+      global.StudioOrchestra.applyAmbientTone(nodes, freq);
+      if (nodes.filter) nodes.filter.frequency.setTargetAtTime(filter.cutoff, t, 0.04);
+      return;
+    }
     applyChoirHarmonics(nodes, scale);
     nodes.oscs.forEach((item) => {
       const harm = item.harm || 1;
@@ -2431,6 +2449,17 @@
       for (let t = step; t <= durationSec + 0.0001; t += step) {
         const pt = Ambient.sampleCurve(curve, t % loopDur, loopDur);
         applyNatureTone(nodes, pt.x, pt.y, t0 + t, true);
+      }
+      return;
+    }
+    if (nodes.recorded && nodes.src && global.StudioOrchestra) {
+      const firstMidi = Ambient.soundingMidi(first.y, state, scale);
+      global.StudioOrchestra.applyAmbientTone(nodes, Ambient.midiToFreq(firstMidi));
+      for (let t = step; t <= durationSec + 0.0001; t += step) {
+        const pt = Ambient.sampleCurve(curve, t % loopDur, loopDur);
+        const midi = Ambient.soundingMidi(pt.y, state, scale);
+        const rate = Math.pow(2, (midi - nodes.zoneMidi) / 12);
+        nodes.src.playbackRate.setValueAtTime(Math.max(0.25, rate), t0 + t);
       }
       return;
     }
@@ -3165,7 +3194,26 @@
         tracks[track.id] = this.makeTrackNodes(ctx, track, master, reverb);
       });
 
-      this.graph = { master, filter, comp, analyser, reverb, reverbGain, tracks };
+      this.graph = { master, filter, comp, analyser, reverb, reverbGain, tracks, hall: null };
+    }
+
+    async ensureHallReverb() {
+      if (!this.ctx || !this.graph || !global.StudioOrchestra) return;
+      if (this.graph.hall) {
+        this.graph.hall.wet.gain.value = global.StudioOrchestra.getReverbAmount();
+        return;
+      }
+      try {
+        const hall = await global.StudioOrchestra.attachHall(this.ctx, this.graph.master, this.graph.comp);
+        this.graph.hall = hall;
+      } catch (e) {}
+    }
+
+    setHallReverb(amount) {
+      if (!global.StudioOrchestra) return 0;
+      const value = global.StudioOrchestra.setReverbAmount(amount);
+      if (this.graph && this.graph.hall) this.graph.hall.wet.gain.value = value;
+      return value;
     }
 
     sendAmount(id) {
@@ -3435,6 +3483,11 @@
 
     async startLiveNote(instrument, midi, vel) {
       await this.ensureContext();
+      const routePreview = this.liveTrackFor(instrument);
+      const voicePreview = routePreview.voice || this.sequencer.liveVoice;
+      if (global.StudioOrchestra && global.StudioOrchestra.isRecordedVoice(voicePreview)) {
+        await global.StudioOrchestra.ensureInstrument(voicePreview, this.ctx);
+      }
       this.stopLiveNote(instrument, midi);
       const route = this.liveTrackFor(instrument);
       const nodes = this.graph && this.graph.tracks[route.trackId];
@@ -3444,6 +3497,14 @@
       const voice = route.voice || (SEQ_VOICE_IDS.indexOf(instrument) >= 0 ? instrument : this.sequencer.liveVoice);
       const prevCapture = captureTrackId;
       captureTrackId = route.trackId;
+      if (global.StudioOrchestra && global.StudioOrchestra.isRecordedVoice(voice)) {
+        const held = global.StudioOrchestra.startHeld(this.ctx, nodes.input, time, midi, amount, voice);
+        if (held) {
+          this.heldVoices[route.trackId + ":" + midi] = [held];
+          captureTrackId = prevCapture;
+          return;
+        }
+      }
       if (voice === "organ" || instrument === "organ" || SUSTAIN_VOICES.indexOf(voice) >= 0) {
         this.heldVoices[route.trackId + ":" + midi] = voice === "organ"
           ? this.startHeldOrgan(nodes.input, midi, amount, time)
@@ -3503,6 +3564,10 @@
       const now = this.ctx.currentTime;
       held.forEach((node) => {
         try {
+          if (node.held && node.release) {
+            node.release(now);
+            return;
+          }
           if (node.held && node.gate) {
             node.gate.gain.cancelScheduledValues(now);
             node.gate.gain.setTargetAtTime(0.0001, now, 0.05);
@@ -3546,6 +3611,8 @@
 
     async play() {
       await this.ensureContext();
+      await this.prepareRecordedVoices(this.ctx);
+      await this.ensureHallReverb();
       if (this.playing) return;
       this.playing = true;
       this.paused = false;
@@ -3953,6 +4020,10 @@
         try {
           this.ctx.resume();
         } catch (e) {}
+      }
+      const pendingVoice = this.ambientSlots[i] && this.ambientSlots[i].voice;
+      if (global.StudioOrchestra && global.StudioOrchestra.isRecordedVoice(pendingVoice)) {
+        await global.StudioOrchestra.ensureInstrument(pendingVoice, this.ctx);
       }
       if ((this.ambientDragTokens[i] || 0) !== token) return;
       const trackId = Ambient.waveTrackId(i);
@@ -4576,10 +4647,31 @@
       };
     }
 
+    recordedVoicesInUse() {
+      const ids = [];
+      const add = (voice) => {
+        if (global.StudioOrchestra && global.StudioOrchestra.isRecordedVoice(voice) && ids.indexOf(voice) < 0) ids.push(voice);
+      };
+      add(this.sequencer.voice);
+      add(this.sequencer.keysVoice);
+      add(this.sequencer.liveVoice);
+      (this.sequencer.melodyTracks || []).forEach((track) => add(track.voice));
+      (this.ambientSlots || []).forEach((slot) => add(slot.voice));
+      return ids;
+    }
+
+    async prepareRecordedVoices(ctx) {
+      if (!global.StudioOrchestra) return;
+      const ids = this.recordedVoicesInUse();
+      if (!ids.length) return;
+      await global.StudioOrchestra.ensureInstruments(ids, ctx || this.ctx);
+    }
+
     async renderWav(durationSec, opts) {
       const sampleRate = 44100;
       const length = Math.floor(sampleRate * durationSec);
       const offline = new OfflineAudioContext(2, length, sampleRate);
+      await this.prepareRecordedVoices(offline);
       const noise = makeNoise(offline);
       const master = offline.createGain();
       master.gain.value = this.masterVolume;
