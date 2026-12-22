@@ -23,3 +23,5 @@ Open [http://127.0.0.1:4173/songs/](http://127.0.0.1:4173/songs/). Studio Mixer 
 ## Notes
 
 Synthesized instruments stay original Web Audio. Cinematic, ambient, and choral songs can use recorded VSCO 2 Community Edition orchestra sounds from `../samples/` (CC0). See `../samples/README.md`.
+
+On desktop Chrome or Edge, tap **Use Full Orchestra Library (PC)** and choose the VSCO-2-CE folder on the computer. iPhone keeps the website orchestra samples.

@@ -7,6 +7,7 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%23121417'/%3E%3Cpath d='M8 22V10l8 4 8-4v12l-8-4-8 4z' fill='%23e0a23a'/%3E%3C/svg%3E" />
   <title>Michael's Song Studio</title>
   <link rel="stylesheet" href="css/songs.css" />
+  <link rel="stylesheet" href="../samples/full-library.css" />
 </head>
 <body>
   <div class="songs" id="songApp">
@@ -71,6 +72,7 @@
           <button type="button" class="btn nudge" id="hallReverbUp" aria-label="Increase hall reverb">+</button>
         </div>
         <p class="hint" id="createStatus">Tap Generate Songs to hear several original versions. Recorded orchestra sounds load when a song needs them.</p>
+        <div class="full-library-panel" id="fullLibraryPanel" hidden></div>
       </section>
 
       <section class="panel" aria-label="Generated songs">
@@ -167,6 +169,8 @@
   </div>
 
   <script src="../samples/orchestra.js"></script>
+  <script src="../samples/vsco-full.js"></script>
+  <script src="../samples/orchestra-ui.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/synth.js"></script>
   <script src="js/wav.js"></script>

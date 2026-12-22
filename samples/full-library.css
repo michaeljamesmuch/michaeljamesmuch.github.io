@@ -1,0 +1,61 @@
+.full-library-panel {
+  margin: 14px 0 8px;
+  padding: 14px;
+  border: 2px solid #f0c36a;
+  border-radius: 14px;
+  background: #171a1e;
+}
+
+.full-library-panel[hidden] {
+  display: none !important;
+}
+
+.full-library-title {
+  margin: 0 0 8px;
+  font-size: 18px;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  color: #f0c36a;
+}
+
+.full-library-btn,
+.full-library-web-btn {
+  width: 100%;
+  min-height: 58px;
+  margin-top: 10px;
+  font-size: 18px;
+  line-height: 1.2;
+  white-space: normal;
+}
+
+.full-library-btn {
+  border: 2px solid #f0c36a;
+  background: linear-gradient(180deg, #8a6a24, #5d4716);
+  color: #fff8e6;
+}
+
+.full-library-status {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border: 2px solid #8d8678;
+  border-radius: 10px;
+  color: #f3efe6;
+  font-weight: 700;
+  line-height: 1.35;
+}
+
+.full-library-status.is-ok {
+  border-color: #f0c36a;
+  background: #2a261e;
+}
+
+.full-library-status.is-error {
+  border-color: #e06a5c;
+  background: #3a1c1a;
+  color: #fff4f2;
+}
+
+.full-library-status.is-busy {
+  border-color: #6aa7e0;
+  background: #1a2430;
+}

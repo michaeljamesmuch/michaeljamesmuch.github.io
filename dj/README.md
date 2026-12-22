@@ -27,3 +27,5 @@ Studio Mixer is at [http://127.0.0.1:4173/mixer/](http://127.0.0.1:4173/mixer/).
 ## Notes
 
 Built-in beats and basslines stay original synthesis. The Recorded Orchestra pad bank uses CC0 VSCO 2 Community Edition samples from `../samples/`. The mixer bridge uses IndexedDB on this origin only.
+
+On desktop Chrome or Edge, tap **Use Full Orchestra Library (PC)** and choose the VSCO-2-CE folder on the computer. iPhone keeps the website orchestra samples.

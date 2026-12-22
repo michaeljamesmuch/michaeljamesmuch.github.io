@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Full VSCO library mapping unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../orchestra.js"></script>
+  <script src="../vsco-full.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    function writeString(view, offset, text) {
+      for (let i = 0; i < text.length; i++) view.setUint8(offset + i, text.charCodeAt(i));
+    }
+
+    function makeWavBytes() {
+      const samples = 800;
+      const buffer = new ArrayBuffer(44 + samples * 2);
+      const view = new DataView(buffer);
+      writeString(view, 0, "RIFF");
+      view.setUint32(4, 36 + samples * 2, true);
+      writeString(view, 8, "WAVE");
+      writeString(view, 12, "fmt ");
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, 44100, true);
+      view.setUint32(28, 44100 * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeString(view, 36, "data");
+      view.setUint32(40, samples * 2, true);
+      for (let i = 0; i < samples; i++) {
+        view.setInt16(44 + i * 2, Math.round(Math.sin(i / 8) * 12000), true);
+      }
+      return buffer;
+    }
+
+    function makeFileHandle(name, bytes) {
+      return {
+        kind: "file",
+        name,
+        async getFile() {
+          return new File([bytes], name, { type: "audio/wav" });
+        },
+      };
+    }
+
+    function makeDirHandle(name, children) {
+      const entries = children || [];
+      return {
+        kind: "directory",
+        name,
+        async *entries() {
+          for (let i = 0; i < entries.length; i++) yield [entries[i].name, entries[i]];
+        },
+        async queryPermission() { return "granted"; },
+        async requestPermission() { return "granted"; },
+      };
+    }
+
+    function addPath(tree, path, handle) {
+      const parts = path.split("/");
+      let node = tree;
+      for (let i = 0; i < parts.length - 1; i++) {
+        const part = parts[i];
+        if (!node[part]) node[part] = {};
+        node = node[part];
+      }
+      node[parts[parts.length - 1]] = handle;
+    }
+
+    function dirFromTree(name, tree, wavBytes) {
+      const children = Object.keys(tree).map((key) => {
+        const value = tree[key];
+        if (value && value.kind === "file") return value;
+        if (value && typeof value === "object" && !value.kind) return dirFromTree(key, value, wavBytes);
+        return makeFileHandle(key, wavBytes);
+      });
+      return makeDirHandle(name, children);
+    }
+
+    const SAMPLE_PATHS = [
+      "Strings/Violin Section/susVib/VlnEns_susVib_B2_v1.wav",
+      "Strings/Violin Section/susVib/VlnEns_susVib_B2_v2.wav",
+      "Strings/Violin Section/susVib/VlnEns_susVib_A3_v1.wav",
+      "Strings/Violin Section/susVib/VlnEns_susVib_A3_v2.wav",
+      "Strings/Violin Section/Pizz/VlnEns_Pizz_G2_v1_rr1.wav",
+      "Strings/Violin Section/Pizz/VlnEns_Pizz_G2_v1_rr2.wav",
+      "Strings/Violin Section/Spic/VlnEns_Spic_G2_v1_rr1.wav",
+      "Strings/Violin Section/Trem/VlnEns_Trem_G2_v1.wav",
+      "Strings/Viola Section/susvib/ViolaEns_susvib_C2_v1_1.wav",
+      "Strings/Cello Section/susvib/susvib_C1_v1_1.wav",
+      "Strings/Cello Section/pizzT/pizzT_C1_v1_RR1.wav",
+      "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G4_p.wav",
+      "Strings/Solo Violin/Arco Vib/LLVln_ArcoVib_G4_f.wav",
+      "Strings/Solo Violin/Pizz/LLVln_Pizz_G3_p_RR1.wav",
+      "Strings/Solo Violin/spic/LLVln_spic_G2_v1_rr1.wav",
+      "Strings/Solo Contrabass/SusVib/BKCtbss_SusVib_F#0_v1_rr1.wav",
+      "Strings/Harp/KSHarp_F2_mf.wav",
+      "Strings/Harp/KSHarp_C5_mf.wav",
+      "Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav",
+      "Woodwinds/Flute/stac/LDFlute_stac_A3_v1_rr1.wav",
+      "Woodwinds/Oboe/Sus/Oboe_Sus_A#2_v1_Main.wav",
+      "Woodwinds/Oboe/Stacc/Oboe_Stacc_A#2_v1_rr1_Main.wav",
+      "Woodwinds/Clarinet/susLong/DCClar_susLong_A#2_v1_rr1_sum.wav",
+      "Woodwinds/Clarinet/stac/DCClar_stac_D2_v1_rr1_sum.wav",
+      "Woodwinds/Bassoon/sus/PSBassoon_A1_v1_1.wav",
+      "Woodwinds/Bassoon/stac/PSBassoon_C3_v1_rr1.wav",
+      "Brass/F Horn/sus/MOHorn_sus_D2_v1_1.wav",
+      "Brass/F Horn/stac/MOHorn_stac_A0_v1_rr1.wav",
+      "Brass/Trumpet/sus/Sum_SHTrumpet_sus_C3_v1_rr1.wav",
+      "Brass/Trumpet/stac/Sum_SHTrumpet_stac_C3_v1_rr1.wav",
+      "Brass/Tenor Trombone/sus/tenortbn_sus_A#0_v1_1.wav",
+      "Brass/Tuba/sus/Tuba3_sus_A#0_v1_rr1_Mid.wav",
+      "Keys/Upright Piano/Player_dyn1_rr1_000.wav",
+      "Keys/Upright Piano/Player_dyn3_rr1_044.wav",
+      "Keys/Organ/Quiet/NT5_Man3Quiet_122_rr1.wav",
+      "Keys/Organ/Loud/Rode_Man3Open_01.wav",
+      "Percussion/Timpani/Timpani1_Hit_v1_rr1_Sum.wav",
+      "Percussion/Timpani/Timpani3_Hit_v4_rr2_Sum.wav",
+      "Percussion/cymbal-crash1_ff_rr1.wav",
+      "Percussion/susCymb1-hit_f_rr1.wav",
+      "Percussion/BDrumNewhit_v7_rr2_Sum.wav",
+      "Percussion/Snare2-HitSN_v9_rr1_Sum.wav",
+      "Percussion/Triangle3-Hit_v2_rr2_Sum.wav",
+      "Percussion/gongHit_fff.wav",
+    ];
+
+    function libraryTree(paths, wavBytes) {
+      const tree = { Brass: {}, Strings: {}, Woodwinds: {}, Percussion: {}, Keys: {} };
+      paths.forEach((path) => addPath(tree, path, makeFileHandle(path.split("/").pop(), wavBytes)));
+      return tree;
+    }
+
+    async function finish() {
+      const Full = StudioVscoFull;
+      const O = StudioOrchestra;
+      const wavBytes = makeWavBytes();
+
+      assert("violin section B2 maps to MIDI 59", Full.pitchFor("violinSection", "sustain", "VlnEns_susVib_B2_v1.wav") === 59, String(Full.pitchFor("violinSection", "sustain", "VlnEns_susVib_B2_v1.wav")));
+      assert("harp F2 stays at concert MIDI 41", Full.pitchFor("harp", "sustain", "KSHarp_F2_mf.wav") === 41, String(Full.pitchFor("harp", "sustain", "KSHarp_F2_mf.wav")));
+      assert("solo violin G4 arco stays at concert MIDI 67", Full.pitchFor("soloViolin", "sustain", "LLVln_ArcoVib_G4_p.wav") === 67, String(Full.pitchFor("soloViolin", "sustain", "LLVln_ArcoVib_G4_p.wav")));
+      assert("solo violin G2 spiccato maps one octave up to MIDI 55", Full.pitchFor("soloViolin", "spiccato", "LLVln_spic_G2_v1_rr1.wav") === 55, String(Full.pitchFor("soloViolin", "spiccato", "LLVln_spic_G2_v1_rr1.wav")));
+      assert("horn D2 maps to MIDI 50", Full.pitchFor("horn", "sustain", "MOHorn_sus_D2_v1_1.wav") === 50, String(Full.pitchFor("horn", "sustain", "MOHorn_sus_D2_v1_1.wav")));
+      assert("contrabass F#0 maps to MIDI 30", Full.pitchFor("contrabass", "sustain", "BKCtbss_SusVib_F#0_v1_rr1.wav") === 30, String(Full.pitchFor("contrabass", "sustain", "BKCtbss_SusVib_F#0_v1_rr1.wav")));
+      assert("piano sample 000 maps to MIDI 21", Full.pitchFor("piano", "sustain", "Player_dyn1_rr1_000.wav") === 21, "");
+      assert("piano sample 044 maps to MIDI 108", Full.pitchFor("piano", "sustain", "Player_dyn3_rr1_044.wav") === 108, "");
+      assert("quiet organ 122 maps to MIDI 36", Full.pitchFor("organ", "sustain", "NT5_Man3Quiet_122_rr1.wav") === 36, "");
+      assert("loud organ 01 maps to MIDI 36", Full.pitchFor("organ", "sustain", "Rode_Man3Open_01.wav") === 36, "");
+      assert("timpani drum 3 maps to MIDI 49", Full.pitchFor("timpani", "hit", "Timpani3_Hit_v4_rr2_Sum.wav") === 49, "");
+      assert("clarinet F#5 uses the SFZ pitch 89", Full.pitchFor("clarinet", "sustain", "DCClar_susLong_F#5_v1_rr1_sum.wav") === 89, String(Full.pitchFor("clarinet", "sustain", "DCClar_susLong_F#5_v1_rr1_sum.wav")));
+      assert("pizzicato round robin 2 is read from rr2", Full.parseRoundRobin("VlnEns_Pizz_G2_v1_rr2.wav") === 2, "");
+      assert("cello RR2 is read from the filename", Full.parseRoundRobin("pizzT_C1_v1_RR2.wav") === 2, "");
+      assert("flute sustain classifies from the VSCO folder", Full.classifyPath("Woodwinds/Flute/susvib/LDFlute_susvib_C3_v1_1.wav").id === "flute", "");
+      assert("parent-style Windows paths still classify", Full.classifyPath("VSCO-2-CE\\Brass\\F Horn\\sus\\MOHorn_sus_D2_v1_1.wav").id === "horn", JSON.stringify(Full.classifyPath("VSCO-2-CE\\Brass\\F Horn\\sus\\MOHorn_sus_D2_v1_1.wav")));
+
+      const mapped = Full.mapLibraryFiles(SAMPLE_PATHS.map((path) => ({ path, name: path.split("/").pop(), handle: makeFileHandle(path.split("/").pop(), wavBytes) })));
+      assert("mapper finds the recorded orchestra instruments used by the apps", mapped.instrumentCount >= 20, String(mapped.instrumentCount) + " " + Object.keys(mapped.instruments).join(","));
+      assert("full violin mapping keeps sustain, pizzicato, spiccato, and tremolo", ["sustain", "pizzicato", "spiccato", "tremolo"].every((art) => mapped.instruments.violinSection.articulations[art]), Object.keys(mapped.instruments.violinSection.articulations).join(","));
+      assert("full violin sustain has both velocity layers", mapped.instruments.violinSection.articulations.sustain.velMax >= 2, JSON.stringify(mapped.instruments.violinSection.articulations.sustain));
+      assert("full violin pizzicato keeps both round robins", mapped.instruments.violinSection.articulations.pizzicato.rrMax >= 2, "");
+      assert("full piano mapping includes the loudest dynamic layer", mapped.instruments.piano.articulations.sustain.velMax >= 3, "");
+      assert("full organ mapping includes quiet and loud layers", mapped.instruments.organ.articulations.sustain.velMin === 1 && mapped.instruments.organ.articulations.sustain.velMax === 2, JSON.stringify(mapped.instruments.organ.articulations.sustain));
+
+      const web = await O.loadManifest();
+      const webViolinZones = web.instruments.violinSection.articulations.sustain.zones.length;
+      assert("website subset starts as the active library", O.getLibraryStatus().mode === "web", JSON.stringify(O.getLibraryStatus()));
+
+      const library = dirFromTree("VSCO-2-CE", libraryTree(SAMPLE_PATHS, wavBytes), wavBytes);
+      const scan = await Full.scanDirectoryHandle(library);
+      assert("scanning a VSCO-2-CE folder succeeds", scan.ok && scan.mapped.instrumentCount >= 20, JSON.stringify({ ok: scan.ok, error: scan.error, count: scan.mapped && scan.mapped.instrumentCount }));
+
+      const parent = makeDirHandle("Orchestra Samples", [library, makeDirHandle("Other", [])]);
+      const parentScan = await Full.scanDirectoryHandle(parent);
+      assert("a parent folder that contains VSCO-2-CE is accepted", parentScan.ok, parentScan.error || "");
+
+      const wrong = makeDirHandle("Downloads", [makeFileHandle("notes.txt", wavBytes)]);
+      const wrongScan = await Full.scanDirectoryHandle(wrong);
+      assert("the wrong folder reports a plain error", !wrongScan.ok && /VSCO-2-CE/.test(wrongScan.error), wrongScan.error || "");
+
+      await O.applyFullLibrary(scan);
+      const full = O.getManifest();
+      assert("full library becomes the active manifest", O.getLibraryStatus().mode === "full" && full.fullLibrary, JSON.stringify(O.getLibraryStatus()));
+      const allPaths = await fetch("vsco-ce-wav-paths.json").then((res) => res.json());
+      const fullMapped = Full.mapLibraryFiles(allPaths.map((path) => ({ path, name: path.split("/").pop() })));
+      assert("the real VSCO-2-CE path list maps every recorded orchestra instrument", fullMapped.instrumentCount === 23, String(fullMapped.instrumentCount));
+      assert("full violin sustain has more sampled pitches than the website subset", fullMapped.instruments.violinSection.articulations.sustain.zones.length > webViolinZones, JSON.stringify({ full: fullMapped.instruments.violinSection.articulations.sustain.zones.length, web: webViolinZones }));
+      assert("full violin mapping includes more files than the website subset", fullMapped.mappedFiles > 452, String(fullMapped.mappedFiles));
+      assert("full cello mapping adds spiccato and tremolo", fullMapped.instruments.celloSection.articulations.spiccato && fullMapped.instruments.celloSection.articulations.tremolo, Object.keys(fullMapped.instruments.celloSection.articulations).join(","));
+      assert("full crash mapping keeps more velocity layers and round robins", fullMapped.instruments.crash.articulations.hit.velMax >= 4 && fullMapped.instruments.crash.articulations.hit.rrMax >= 2, JSON.stringify(fullMapped.instruments.crash.articulations.hit));
+
+      const ctx = new OfflineAudioContext(2, 44100, 44100);
+      await O.ensureInstrument("recViolin", ctx);
+      assert("full-library violin WAVs decode in Web Audio", O.isReady("recViolin", ctx), "");
+      const picked = O.selectZone("recViolin", 59, 0.2, "sustain", { rr: 1, duration: 1 });
+      assert("full-library violin B3 selects the mapped WAV", picked && /VlnEns_susVib_B2_v1\.wav/.test(picked.file), JSON.stringify(picked));
+
+      await O.useWebSubset();
+      const restored = O.getManifest();
+      assert("fallback restores the website subset", O.getLibraryStatus().mode === "web" && restored.instruments.violinSection.articulations.sustain.zones.length === webViolinZones, JSON.stringify({ mode: O.getLibraryStatus().mode, zones: restored.instruments.violinSection.articulations.sustain.zones.length }));
+      await O.ensureInstrument("recViolin", ctx);
+      assert("website violin samples still decode after fallback", O.isReady("recViolin", ctx), "");
+
+      const brokenHandles = {};
+      Object.keys(scan.mapped.handles).forEach((key) => {
+        brokenHandles[key] = {
+          kind: "file",
+          name: key,
+          async getFile() { throw new Error("disk unavailable"); },
+        };
+      });
+      await O.applyFullLibrary({ mapped: Object.assign({}, scan.mapped, { handles: brokenHandles }) });
+      const fallbackCtx = new OfflineAudioContext(2, 44100, 44100);
+      await O.ensureInstrument("recViolin", fallbackCtx);
+      assert("unreadable full-library files fall back to the website subset", O.getLibraryStatus().fallbackInstruments.indexOf("violinSection") >= 0 && O.isReady("recViolin", fallbackCtx), JSON.stringify(O.getLibraryStatus()));
+      await O.useWebSubset();
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "full library tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>
