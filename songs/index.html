@@ -12,7 +12,7 @@
   <div class="songs" id="songApp">
     <header class="topbar">
       <div class="brand">
-        <p class="eyebrow">Client-side Web Audio · original synthesis</p>
+        <p class="eyebrow">Client-side Web Audio · synthesis plus recorded orchestra</p>
         <h1>Michael's Song Studio</h1>
         <p class="lede">Pick a genre, mood, tempo, and slideshow length. Generate original songs, edit the blocks, mix the layers, then send the finished track to Studio Mixer or DJ Studio.</p>
       </div>
@@ -59,7 +59,18 @@
         </div>
         <div class="choice-row" id="lengthPresets"></div>
         <button type="button" class="btn play generate" id="btnGenerate">Generate Songs</button>
-        <p class="hint" id="createStatus">Tap Generate Songs to hear several original versions.</p>
+        <div class="control-row">
+          <button type="button" class="btn nudge" id="hallReverbDown" aria-label="Decrease hall reverb">−</button>
+          <div class="control-main">
+            <label class="slider-label" for="hallReverb">
+              <span>Hall Reverb</span>
+              <strong id="hallReverbValue">28%</strong>
+            </label>
+            <input type="range" id="hallReverb" min="0" max="100" step="1" value="28" />
+          </div>
+          <button type="button" class="btn nudge" id="hallReverbUp" aria-label="Increase hall reverb">+</button>
+        </div>
+        <p class="hint" id="createStatus">Tap Generate Songs to hear several original versions. Recorded orchestra sounds load when a song needs them.</p>
       </section>
 
       <section class="panel" aria-label="Generated songs">
@@ -151,10 +162,11 @@
     </section>
 
     <footer class="foot">
-      <p>Every melody, choir, drum, and bass line is original Web Audio synthesis. No sample libraries and no copyrighted recordings. Open Studio Mixer or DJ Studio to keep shaping the soundtrack.</p>
+      <p>Synthesized songs stay original Web Audio. Cinematic, ambient, and choral songs can use recorded VSCO 2 Community Edition orchestra sounds, released under CC0 by Versilian Studios. Open Studio Mixer or DJ Studio to keep shaping the soundtrack.</p>
     </footer>
   </div>
 
+  <script src="../samples/orchestra.js"></script>
   <script src="js/compose.js"></script>
   <script src="js/synth.js"></script>
   <script src="js/wav.js"></script>

@@ -323,6 +323,23 @@
     { id: "trumpet", name: "Trumpet (Solo)", sustainDefault: true },
     { id: "vibraphone", name: "Vibraphone", sustainDefault: false },
     { id: "guitar", name: "Plucked Guitar", sustainDefault: false },
+    { id: "recViolin", name: "Recorded Violin Section", sustainDefault: true, recorded: true },
+    { id: "recViola", name: "Recorded Viola Section", sustainDefault: true, recorded: true },
+    { id: "recCello", name: "Recorded Cello Section", sustainDefault: true, recorded: true },
+    { id: "recSoloViolin", name: "Recorded Solo Violin", sustainDefault: true, recorded: true },
+    { id: "recBass", name: "Recorded Double Bass", sustainDefault: true, recorded: true },
+    { id: "recHarp", name: "Recorded Harp", sustainDefault: false, recorded: true },
+    { id: "recFlute", name: "Recorded Flute", sustainDefault: true, recorded: true },
+    { id: "recOboe", name: "Recorded Oboe", sustainDefault: true, recorded: true },
+    { id: "recClarinet", name: "Recorded Clarinet", sustainDefault: true, recorded: true },
+    { id: "recBassoon", name: "Recorded Bassoon", sustainDefault: true, recorded: true },
+    { id: "recHorn", name: "Recorded French Horn", sustainDefault: true, recorded: true },
+    { id: "recTrumpet", name: "Recorded Trumpet", sustainDefault: true, recorded: true },
+    { id: "recTrombone", name: "Recorded Trombone", sustainDefault: true, recorded: true },
+    { id: "recTuba", name: "Recorded Tuba", sustainDefault: true, recorded: true },
+    { id: "recPiano", name: "Recorded Upright Piano", sustainDefault: false, recorded: true },
+    { id: "recOrgan", name: "Recorded Pipe Organ", sustainDefault: true, recorded: true },
+    { id: "recTimpani", name: "Recorded Timpani", sustainDefault: false, recorded: true },
   ];
   const SEQ_VOICE_IDS = SEQ_VOICES.map((v) => v.id);
   const KEYS_VOICES = SEQ_VOICE_IDS.slice();

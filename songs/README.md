@@ -22,4 +22,4 @@ Open [http://127.0.0.1:4173/songs/](http://127.0.0.1:4173/songs/). Studio Mixer 
 
 ## Notes
 
-All music is original Web Audio synthesis. No sample libraries or copyrighted recordings are used.
+Synthesized instruments stay original Web Audio. Cinematic, ambient, and choral songs can use recorded VSCO 2 Community Edition orchestra sounds from `../samples/` (CC0). See `../samples/README.md`.

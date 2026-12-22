@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Song Studio recorded orchestra unit tests</title>
+</head>
+<body>
+  <pre id="results">running</pre>
+  <script src="../../samples/orchestra.js"></script>
+  <script src="../js/compose.js"></script>
+  <script src="../js/synth.js"></script>
+  <script>
+    const results = [];
+    function assert(name, cond, detail) {
+      results.push({ name, ok: !!cond, detail: detail || "" });
+    }
+
+    async function finish() {
+      const song = SongCompose.compose({ genre: "cinematic", mood: "epic", bpm: 88, lengthSec: 10, seed: 5, keyRoot: 0 });
+      assert("cinematic songs choose recorded violin melody", song.layers.melody.instrument === "recViolin", song.layers.melody.instrument);
+      assert("cinematic songs choose recorded string chords", song.layers.chords.instrument === "recStrings", song.layers.chords.instrument);
+      assert("cinematic songs choose recorded double bass", song.layers.bass.instrument === "recBass", song.layers.bass.instrument);
+      assert("melody list includes recorded flute", SongCompose.INSTRUMENTS.melody.some((item) => item.id === "recFlute"), "");
+      const rendered = await SongSynth.renderSong(song, { duration: 4 });
+      const stats = SongWavStats(rendered);
+      assert("cinematic recorded song renders non-silent audio", stats.rms > 0.008 && stats.peak > 0.03, JSON.stringify(stats));
+      assert("cinematic recorded song stays below clipping", stats.peak <= 1.001, JSON.stringify(stats));
+
+      const ambient = SongCompose.compose({ genre: "ambient", mood: "calm", bpm: 78, lengthSec: 10, seed: 8 });
+      assert("ambient songs can use recorded flute", ambient.layers.melody.instrument === "recFlute", ambient.layers.melody.instrument);
+      const choral = SongCompose.compose({ genre: "choral", mood: "calm", bpm: 72, lengthSec: 10, seed: 3 });
+      assert("choral songs keep choir melody and add recorded organ", choral.layers.melody.instrument === "choirLead" && choral.layers.chords.instrument === "recOrgan", JSON.stringify(choral.layers));
+
+      const failed = results.filter((r) => !r.ok);
+      document.getElementById("results").textContent = JSON.stringify({ passed: results.length - failed.length, failed: failed.length, results }, null, 2);
+      document.title = failed.length ? "FAIL" : "PASS";
+    }
+
+    function SongWavStats(buffer) {
+      let peak = 0;
+      let sumSq = 0;
+      let count = 0;
+      for (let c = 0; c < buffer.numberOfChannels; c++) {
+        const data = buffer.getChannelData(c);
+        for (let i = 0; i < data.length; i++) {
+          peak = Math.max(peak, Math.abs(data[i]));
+          sumSq += data[i] * data[i];
+          count += 1;
+        }
+      }
+      return { peak, rms: Math.sqrt(sumSq / Math.max(1, count)) };
+    }
+
+    finish().catch((err) => {
+      results.push({ name: "song orchestra tests", ok: false, detail: String(err && err.stack || err) });
+      document.getElementById("results").textContent = JSON.stringify({ passed: 0, failed: 1, results }, null, 2);
+      document.title = "FAIL";
+    });
+  </script>
+</body>
+</html>
